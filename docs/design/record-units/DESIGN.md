@@ -186,7 +186,7 @@ The births' purity gets a golden-bytes test: **the cutover encoder is a pure fun
 
 ## 9. Tradeoffs and risks, for the temper
 
-### 9.1 Reviews held only by a losing baseline are lost (owner: Nick, task 39, **not yet signed**)
+### 9.1 Reviews held only by a losing baseline are lost (owner: Nick, accepted 2026-11-29)
 
 Two devices that both reviewed a card offline under the old build, within one old-sync gap, hold two baselines. Each one may contain reviews the other lacks. §4.1 keeps one. The other's reviews can't be recovered, because the old build kept no review history, only the card's current state. This is the old whole-row LWW's loss, carried forward once and never again: every review after cutover is its own record. The cost is one card's schedule that is somewhat off, which FSRS corrects at the card's next reviews. The contested mark makes it visible.
 
@@ -201,7 +201,7 @@ Two devices that both reviewed a card offline under the old build, within one ol
 | # | Flaw | Folded into |
 |---|---|---|
 | 1 | The cut-off drops real reviews | §4.3 (no cut-off), §4.4 (ordering invariant), §6.1 (freeze before first pull), §6.5 (old changesets untouched) |
-| 2 | Baseline picked by clock, made permanent by write-once | §3.1 point 2 (not write-once), §4.1 (reviewCount, then bytes, contested mark), §9.1 (tradeoff, pending Nick) |
+| 2 | Baseline picked by clock, made permanent by write-once | §3.1 point 2 (not write-once), §4.1 (reviewCount, then bytes, contested mark), §9.1 (tradeoff, accepted by Nick) |
 | 3 | Deterministic births break delete-then-re-create | §2 (cutover-only rule), §5.3 (re-create is a restore plus a diff), §5.4 |
 | 4 | Salted tombs make the cutover impure | §3.1 point 6 (`topicDocument.member`), §6.5 (two deletes, one value), §8 (package's hide/ghost rule) |
 | 5 | `syntheticReview` payload isn't a function of its identity | §3.3 (transition identity, salted), §4.3 (one step per record) |
