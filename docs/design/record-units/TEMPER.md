@@ -179,3 +179,159 @@ The fixed-point step (`(x * scale).round()`, golden-bytes on "both" platforms) i
 - In §3 and §6, give `topicDocument` a content unit with a constant payload and a deterministic birth. Membership cutover writes that birth; leaving writes a delete that saw it. Stop using a salted restore as the birth of a tomb-only record. State the hide rule for a tomb that is contested with a live restore in one sentence, even if this family no longer depends on it.
 - In §3, replace `(x * scale).round()` with integer arithmetic on the decimal text. Ship golden vectors for the real FSRS outputs, including `desiredRetention` 0.9 at ×10000, on the VM, `dart test -p chrome`, and `dart test -p chrome -c dart2wasm`. In §4, pin `package:fsrs` and add one cross-compiler vector of `reviewFsrs` (same rating, same integer start, same `reviewedAt` → same `nextReview` ms and same `intervalDays`). State that the fold rule is permanent for mixed builds the way a field encoding is.
 - In §3, an unknown `RelationshipType` name leaves `relationship.body` unread. Delete the writable fallback to `relatedTo`.
+
+---
+
+# Round 2
+
+**Overall verdict:** RECAST (round 2 of at most 3; round 3 is the last)
+**Struck:** dt-1795931861 on 2026-11-29, against DESIGN.md at https://github.com/enspyrco/engram/pull/190 head 3aebd3f. Families seated: Maxwell, Carnot and Noether. **Tesla was dark** (Grok's free usage limit), so this is a 3-way strike, not a 4-way one. Arrival order: Maxwell, Carnot, Noether.
+**Bundle:** DESIGN.md, a round-2 brief (round 1's deduped flaw list verbatim, plus what to strike), engram's `fsrs_engine.dart` and `quiz_item.dart`, and record_sync_journal's README, `unit_write.dart`, `view.dart` and `test/fixtures/engram.dart` at fddce20.
+
+> ⚠ **Cited but not sent:** `TEMPER.md` itself. Its round-1 synthesis went in the brief, but the round-1 strikes verbatim did not.
+
+## Round 2: per-family verdicts
+
+| Family | Verdict | One line |
+|---|---|---|
+| Maxwell (Claude) | RECAST | The fold map closes all ten round-1 flaws. The cutover assumes an online first launch and leaves the old sync's hooks live. |
+| Carnot (GPT) | RECAST | Synthetic events are published independently of the answer change, the cutover freezes before it fences the legacy writer, and §5.1 reads intent from value equality. |
+| Noether (DeepSeek) | RECAST | "One transition is one lapse" isn't conserved: the identity is a function of what the author observed. |
+| Tesla (Grok) | dark | Usage limit. |
+
+## Round 2: fatal flaws (deduped, most severe first)
+
+1. **The `syntheticReview` identity is an observation, not a transition.** Raised by all three. `replaces` is the author's `observedLive`, so two devices that saw different live sets for one logical change mint two records and two lapses. Carnot's case: both devices write A→B as salted b1 and b2, then both write B→C, naming different `replaces`. §3.3's "one transition is one lapse" is false. Round-1 flaw 5 was renamed, not closed. DISPOSITION: round 3. The choice is Nick's (task 40). (a) Key the identity on answer values, `(quizItemId, previousAnswerSha256, answerSha256)`: observers converge, and a repeated identical transition (A→B→A→B) lapses once per distinct transition. (b) Keep the observed set and state that it double-lapses. (c) Carnot: drop the family and derive the lapse from the content history in the fold. That needs a time on the content write, and a time field would make identical concurrent edits contested. Recommendation: (a), because it gives an invariant you can state. Either way, the content write and its synthetic write go in one `transaction()` (Carnot's atomicity point).
+2. **A future baseline gives the fold negative elapsed time.** Raised by Carnot and Noether. The pick has no clock in it, so a baseline whose `lastReview` is in 2030 can be the start, and the first journal review then calls `reviewFsrs` with `now` before `lastReview`. DISPOSITION: fold. Each step's `lastReview` is `min(previous instant, reviewedAt)`, so elapsed time is never negative. Add a vector: a future baseline followed by an earlier-clock review.
+3. **The legacy writer isn't fenced before the freeze.** Raised by Carnot and Maxwell. `NavigationShell` runs the old `sync()` on init, every 5 minutes, and on resume and pause. A callback after `S0` writes Drift outside the frozen set. DISPOSITION: fold. Cutover takes exclusive ownership first: the old sync provider is a no-op once any cutover phase is recorded, and the final legacy pull is the migration's own call.
+4. **§6.1's "unpushed" is checkable, and the check reorders the step.** Raised by Maxwell. The push bookmark (`firestore-sync-log-v2:push`, max HLC pushed) exists (`crdt_sync_provider.dart:16-21`), and `sync()` pushes before it pulls (`:68`). DISPOSITION: fold. Capture the bookmark and `S0` before the final `sync()`. Delete the fallback and its §9.2 bullet.
+5. **The reinstall claim in §6.5 is false.** Raised by Noether. Old-build devices keep writing the old changesets, so a reinstalled device pulls fresher rows, writes different births, and gets false contests, including a ghost for a record that was deleted on the journal. DISPOSITION: round 3. Candidate: a device that has no `cutover` record and finds the journal already holding records skips the legacy import, because the journal already has its pre-cutover data.
+6. **An offline first launch locks the person out.** Raised by Maxwell. DISPOSITION: fold. Phase 1 starts only after a successful legacy pull. Until then the device runs as an old-build device, and its reviews land inside the eventual baseline.
+7. **§5.1 reads intent from value equality.** Raised by Carnot. A settle that picks an already-shown value is skipped, and a concurrent identical arrival swallows an edit that meant to kill A. DISPOSITION: fold. Give explicit semantics for no-op, edit, settle, delete and restore, each relative to the observation captured when the operation began.
+8. **The fixture disagrees with §2 and §3.1 point 6.** Raised by Noether. The fixture has `allowsDeterministicBirth: false` for `document` and `topicDocument`, no `member` unit, and the old synthetic identity. DISPOSITION: fold. State that the package fixture is a test example and that engram's family definitions are authoritative, and list the differences.
+9. **Phase 1's pull isn't specified as repeatable.** Raised by Noether. DISPOSITION: fold, absorbed by 3 and 6. Phase 1 is one old `sync()` call, re-run whole on resume, because nothing is journaled before phase 2.
+10. **`NewCard` ordering by id is a silent product change.** Raised by Maxwell. DISPOSITION: fold. Order by the source document's `ingest.ingestedAt`, then by id.
+
+## Round 2: what holds (all three)
+
+- §10's map closes round-1 flaws 1–4 and 6–10 in mechanism, not only in name. Flaw 5 doesn't close (see 1 above).
+- The deterministic-birth rule (cutover only, salted afterwards) and restore-plus-diff re-creation.
+- `scheduleBeforeReviews` out of write-once, and the accepted lost-baseline loss (§9.1).
+- `topicDocument.member` with no package change.
+- The exact fixed-point encoder, with the decimal-text rejection backed by a run.
+- The fold is not permanent, because its output never reaches the wire.
+
+## Round 2: disposition
+
+RECAST. Fold flaws 2–4 and 6–10 now. Flaws 1 and 5 need design work, and flaw 1 needs Nick's pick (task 40). Round 3 is the last strike, so a third RECAST means the design ships UN-TEMPERED or is cut down to what survived. It should be struck with Tesla seated.
+
+<!-- Per-family strikes below, in arrival order. -->
+
+## MaxwellMergeSlam's Design Strike
+
+**Verdict:** RECAST
+
+**Summary:** The fold map closes all ten round-1 flaws, and "count records, not writes" is the right new primitive. But the phased cutover assumes a first launch that is online, and an assumption §6.1 marks "must be checked" is checkable now and changes the step order.
+
+`Hans Gruber: "You ask for miracles, Theo, I give you the F.B.I."` The cutover asked for a network and was given a plane.
+
+**Producer first:** The note adds three checks. (1) §6 blocks reviewing and editing until the cutover finishes. The harm it guards against is a review that lands in Drift after the freeze, which no baseline and no journal record would hold, or a review journaled before the baseline, which would be counted twice. The producer is ours: a review path that stays open during the cutover. Blocking it is the structural removal, not a check, so that part is right. But the block turns a second producer, the phase-1 network pull, into a new harm: an offline first launch locks the person out. That producer can be removed (flaw 1). (2) §6.1 step 3's "keep both versions" guards against the old LWW merge overwriting an unpushed offline edit. The trigger is the legacy pull. The producer is calling `sync()`, which pushes then merges LWW, after the snapshot's meaning has already changed. Reorder it and the fallback is deleted (flaw 2). (3) §4.3's "smallest canonical bytes" for a multi-payload synthetic record guards against two lapses for one transition. The producer is a payload with device-varying fields (`reviewedAt`, `desiredRetention`) under one identity. It can't be removed, because no clock is shared by the devices that observed the cause, and the content write carries no time. The tiebreak is the right shape.
+
+**Fatal flaws:**
+- **Make an offline first launch impossible to lock out (§6, missing failure mode).** Phase 1 needs the legacy pull, and §6 blocks reviewing until the cutover finishes. A person who updates the app on a plane can't study until they land. The fix is that nothing journal-side has happened before phase 2, so a phase 1 that can't reach the hub simply doesn't start. The app keeps running exactly as the old build does (Drift, old sync, reviews in mutable columns) and tries the cutover again at the next launch or resume while online. Reviews made in the meantime are pre-journal, so they're inside the eventual baseline, and §4.4 still holds. Write this as "phase 1 begins only after a successful legacy pull; until then the device is an old-build device". With that, the block applies only to the short, online phases 2–4.
+- **§6.1 step 3 is checkable now, and the check changes the step order (unstated assumption).** The old sync keeps a push bookmark, the max HLC pushed (`crdt_sync_provider.dart:16-21`, `:109-119`), and `sync()` pushes before it pulls (`:68`). So "unpushed" is well defined: a row whose HLC is greater than the push bookmark. But only if `S0` and the bookmark are captured *before* `sync()` runs, because `sync()` advances the bookmark first. Fold: phase 1 = (a) read the push bookmark and copy `S0`, (b) call the old `sync()`, giving `S1`, (c) keep `S0`'s version of each row with HLC > bookmark that `S1` changed. Delete the "if the old sync can't tell" fallback and §9.2's first bullet.
+- **The old sync's lifecycle hooks are a second writer during the cutover (§6.5, coupling to remove).** `NavigationShell` runs the old `sync()` on init, every 5 minutes, and on resume and pause. §6.5's invariant ("nothing a journal build does reaches the old changesets") needs those hooks to be unable to fire once phase 1 has captured `S0`. Otherwise a resume during phase 2 pushes and merges again. Phase 2 reads the frozen set, so the manifest stays right, but Drift and the hub drift from it, and a phase-1 resume would then freeze a different `S0`. Make the old sync provider return a no-op once the `cutover` table has any phase recorded, rather than relying on the shell to stop calling it.
+- **One answer change can still lapse twice (§3.3, under-counted).** `replaces` is the set of content writes the author's `observedLive` held. Two devices that re-extract the same document offline both see the same set, and one record results. That's the case §3.3 prices. But device 1 may read `observedLive` before a concurrent content write arrives and device 2 after it. They then name different `replaces`, which gives two records and two lapses for what the person would call one change. This is bounded and honest, because a contest really was in progress, but §3.3 should say so, rather than "one transition is one lapse".
+- **`NewCard` ordering by quiz item id is a product change (§4.1, under-counted blast radius).** Quiz item ids are UUIDs or kebab-case-derived, so "by id" means effectively random or alphabetical order for new cards. Today new cards come up in the order they were made (`nextReview = createdAt`). That is a silent change to what a new learner sees first, and #78 (interleaving) will want the order to be a choice. Order new cards by their concept's source document `ingest.ingestedAt` (a field already on the journal, same on every device), then by id.
+
+**What holds:**
+- **§10 closes all ten round-1 flaws**, each in a mechanism and not only in a name. I checked flaws 1, 3, 4, 5, 9 and 10 against `view.dart` and `unit_write.dart`. Flaw 9 really was already the package's rule (`shown` is distinct values, and `contestedUnits` reads it). Flaw 4's two-delete case really is one shown value, so hidden.
+- **One fold step per review record.** It turns "how many writes arrived" into "how many things happened", which is the right conserved quantity. It also let `syntheticReview` drop deterministic birth, which shrinks the permanent surface.
+- **Restore-plus-diff re-creation (§5.3) is what `RecordView` actually requires.** A salted birth on a deleted record is a ghost, and a deterministic one stays hidden. Both outcomes are named and tested.
+- **`topicDocument.member` dissolves Noether's round-1 package change** with no change to the package.
+- **The decimal-text rejection is evidence-based** (`1.0.toString()` differs between the VM and dart2js, checked).
+- **The fold is not permanent (§4.5).** Correct, and it's the right pushback on round-1 Tesla: an output that never reaches the wire can't create a contest.
+
+**If RECAST, what to fold back:**
+- §6: "phase 1 starts only after a successful legacy pull; until then the device runs as an old-build device". The review block covers phases 2–4 only.
+- §6.1: capture the push bookmark and `S0` *before* calling the old `sync()`, and define "unpushed" as HLC > bookmark, citing `crdt_sync_provider.dart`. Delete the fallback and the §9.2 bullet.
+- §6.5: the old sync provider becomes a no-op once any cutover phase is recorded.
+- §3.3: say that a transition observed at two different `observedLive` sets lapses once per set, and that this is accepted.
+- §4.1: order new cards by source document `ingestedAt`, then by id.
+
+
+## CarnotCodeCarver's Design Strike
+
+**Verdict:** RECAST
+
+**Summary:** The journal model holds; the application protocol still leaks causality and loses operations. Round 2 closes several round-1 defects, but independent synthetic events, an unfenced legacy cutover, and an ambiguous write rule remain release blockers. No real engine matches the Carnot cycle; a reviewer's job is to say how far short we are. Here, extra machinery is producing entropy we can remove.
+
+**Producer first:** Bad outcome: an answer changes without its scheduling lapse, or a lapse survives without the answer change. A crash is the trigger; independently publishing quizItem.content and syntheticReview.event is our producer. Remove that independent publication path: represent the answer transition and its scheduling metadata in one content revision, then derive the lapse during projection. Bad outcome: edits disappear during migration. Concurrent legacy activity is the trigger; freezing a snapshot while leaving the legacy writer active until phase 4 is our producer. Transfer write authority before freezing. Both producers can be restructured. Journal admission checks still need to exist because transported bytes require validation before becoming readable state.
+
+**Fatal flaws:**
+- Make answer changes without their corresponding lapse impossible: encode the transition and scheduling metadata in one authoritative content revision and derive the synthetic step; then separate syntheticReview publication and its recovery machinery become unnecessary. §§3.3 and 5 specify two records without an atomic publication contract. One step per review record deduplicates admitted events; it does not establish that every changed answer has exactly one corresponding event. If the separate family stays, the design must instead specify an atomic local operation containing both writes and a durable identity reused across retries.
+- §3.3 deduplicates a physical write frontier, not the logical answer transition it claims to identify. Two devices replace A with B using salted content writes b1 and b2. Their first synthetic event shares an identity. Before synchronizing, both replace B with C: one uses replaces=b1, the other replaces=b2. They now produce two synthetic records and two Agains for the same logical progression. Receiving one duplicate B write before the next extraction also changes the frontier and therefore the identity. Define whether these are genuinely separate transitions; if they are not, give logical content revisions stable identities independent of salted write ids.
+- §6 freezes data before transferring write authority. The legacy sync is stopped only in phase 4, while S1 becomes authoritative in phase 1. A background legacy pull after S1 can apply an old-build edit to Drift that never enters the frozen manifest. A pending legacy callback can also outlive the nominal stop. Blocking reviewing and editing does not fence those writers. Establish exclusive migration ownership and quiesce legacy callbacks before snapshotting; make the final pull an explicit migration operation, with subsequent legacy changes handled by a stated policy.
+- §5.1 confuses value equality with causal intent. Suppose an operation observes A and intends to write B; concurrent B arrives before append. If 'currently shows' means append-time state, the operation is skipped even though it intended to replace A, leaving A contested. Conversely, when a person sees contested A and B and chooses A, the rule always skips because A already appears. Define operations against their captured observation: unchanged input produces no write; an explicit settlement writes the selected value and kills the observed frontier. Do not infer both meanings from equality against the latest projection.
+- §4.3 removes the clock cut-off but leaves an undefined temporal boundary at the baseline. A baseline can have lastReview in 2030 while a legitimate post-cutover review is timestamped 2026. The fold then calls reviewFsrs with now earlier than lastReview. This is more than reordering two journal reviews: it supplies negative elapsed time to a scheduler whose supported behavior is not established here. Specify a total replay-time rule that preserves each event while producing valid elapsed intervals, and cover the first event against a future baseline.
+
+**What holds:**
+- Round-1 flaws 1 and 2 are substantially addressed: replay has no timestamp cut-off, baselines are settleable, and the losing-baseline history loss is explicitly accepted. That accepted loss is not a finding here.
+- Round-1 flaws 3 and 4 are addressed for the stated cases: restore-plus-diff revives identical deleted content, and a deterministic member unit removes the need for migration restores. Concurrent unseen deletes can still produce ghosts, consistently with RecordView.
+- Round-1 flaw 5 is only partially closed. Salted event writes avoid deterministic-byte collisions, and one step per record bounds duplicate payloads under one identity. Transition identity and publication integrity remain unresolved.
+- Round-1 flaw 6 has a precise encoding specification. The remaining dart2wasm and FSRS cross-compiler vectors are outstanding verification, not proof already supplied. Keeping projection policy changeable is defensible because it does not rewrite journal history.
+- Round-1 flaw 7 gains a useful frozen manifest and replayable append phase, but durable phases alone do not fence concurrent legacy writers.
+- Round-1 flaws 8–10 are addressed: NewCard removes read-time clock dependence, equal live values are distinguished from contests, and unknown enum names round-trip without destructive substitution.
+
+**If RECAST, what to fold back:**
+- Dijkstra: "Simplicity is prerequisite for reliability." Fold the synthetic lapse into the authoritative answer revision and remove the independently authored event family if possible. Specify logical revision identity before freezing permanent family identities.
+- Write the cutover as an authority transfer: acquire exclusive ownership, quiesce legacy work, durably preserve S0, perform the controlled final pull, freeze the manifest, append it, and activate journal operation. Specify crash recovery at each boundary.
+- Replace §5.1 with explicit operation semantics for no-op, edit, settlement, delete, and restore, all using the observation captured when that operation began.
+- Specify replay behavior for timestamps preceding the baseline, and validate a future baseline followed by an earlier-clock review.
+- Make the final review examples executable acceptance scenarios: partial answer-change publication, duplicate salted content branches followed by another answer change, a legacy callback crossing the freeze boundary, and selecting an already-shown contested value.
+
+
+## NoetherNullPointer's Design Strike
+
+**Verdict:** RECAST
+
+**Summary:** The conserved quantity this design claims is "one transition is one lapse" (§3.3/§4.3) — and the syntheticReview identity does not conserve it, because the identity is a function of what the *author observed*, not of the transition; the fold quietly double-counts the lapse whenever two devices observed different live sets.
+
+**Producer first:** The design adds/hardens four guards. Name each producer:
+
+1. **The `syntheticReview` transition identity (§3.3)** — guards against two records for one transition. Bad outcome: the user's card is scheduled as if the answer changed *twice* where it changed once, so the interval, stability and due date are wrong. Producer: engram's own identity derivation, which hashes `replaces` = the observed live content-write ids. This producer is OURS and **cannot be deleted without a compensating mechanism**: hashing the previous content *value* would make concurrent observers converge, but it collapses A→B→A→B into one identity, reintroducing round-1 #5's `AlreadyHeld`. So it becomes Finding 1 — the design must *choose and state* the tradeoff, not claim both.
+2. **The `allowsDeterministicBirth` flag (§2)** — guards against a repeated id whose deterministic re-birth comes back `AlreadyHeld` and leaves a record hidden. Producer: the encoder minting a deterministic birth for a reused id. **Structurally removed**: the encoder mints deterministic births only during cutover; every post-cutover birth is salted. No producer left.
+3. **Removing write-once from `scheduleBeforeReviews` (§3.1 point 2)** — guards against a baseline contest that can never be settled. Producer: making the baseline write-once. **Structurally removed.** No producer left.
+4. **The cutover's durable phases (§6.3)** — guards against duplicate/partial births after a crash. Producer: the cutover re-running. **Structurally removed**: the births are deterministic, so a resumed phase re-appends the same bytes → `AlreadyHeld`. No producer left — except on the reinstall path, Finding 3.
+
+No check added for the fold's baseline pick beyond what §4.1 states.
+
+**Fatal flaws:**
+
+- **The `syntheticReview` identity is an observation, not a transition — "one transition is one lapse" is not conserved (§3.3, §4.3).** Flaw class: broken invariant / identity. `replaces` is the author's `observedLive` at operation start. Two devices that observed *different* live sets for one logical B→C transition (e.g. after an earlier content race, one device has pulled the other's content write and one has not) mint `(quizItemId, {B1,B2}, sha(C))` and `(quizItemId, {B2}, sha(C))` — two records, two fold steps, two lapses. §3.3's "one transition is one lapse" is a wish, not an invariant. Round-1 #5 is renamed, not closed.
+- **The fold's first step can compute a negative interval; the ordering invariant it rests on is unenforced (§4.1, §4.3, §4.4).** Flaw class: unstated assumption. §4.4 claims "a skewed clock only reorders two reviews." But the *first* step's `lastReview` is the **picked baseline's** `lastReview`, and the pick is by `reviewCount` then canonical bytes — no clock constraint against the journal reviews' `reviewedAt`. A fast-clock baseline can win and carry a `lastReview` in the future; every journal review then feeds `reviewFsrs` an interval that is negative. This is not "reordering two reviews"; it is a boundary the fold assumes `reviewedAt >= baseline.lastReview` with nothing producing that.
+- **§6.5's reinstall claim is false because old-build devices keep writing the old changesets (§6.5, §9.2).** Flaw class: unstated assumption. §6.5 says a reinstalled device's phase-1 pull "rebuilds the rows from the old changesets, which no journal build has touched. So its births equal the originals and come back `AlreadyHeld`." No journal build touched them — but §6.5 *itself* says a device still on the old build keeps writing them. A reinstalled device therefore pulls a *fresher* row than any cutover birth (higher `reviewCount`, edited content), produces a *different* deterministic birth, and gets a false contest — and for a row deleted on a journal device, a birth the delete never saw, i.e. a ghost resurrected from the tombstone. The freeze's purity was stated against the wrong set of writers.
+- **The fixture contradicts the design on the very bits the design says it checked (§2 table, §3.1 point 6, `test/fixtures/engram.dart`).** Flaw class: source contradiction. The design says `document`/`topicDocument` allow deterministic births and `topicDocument` has a `member` unit; the fixture sets `allowsDeterministicBirth => false` for both and gives `topicDocument` zero units. If the real families match the fixture, the cutover's unsalted births are refused `Refusal.salt` and its `member` births `Refusal.unknownUnit` — the cutover does not run. The design cannot both "check against the fixture" and override it silently.
+- **§6.1's phase-1 pull is not specified as repeatable, and a partial pull leaves `S1` incomplete (§6.1).** Flaw class: missing failure mode. Phase 1 is durable but step 2's pull is the only step that touches the network; the design says a crash "resumes the same phase from the same data," which does not say whether the pull re-runs, and `S1` is not defined against a partially-applied pull (nor against old-build writes arriving mid-pull, per the flaw above).
+
+**What holds:**
+
+- The deterministic-birth encoder rule (§2) genuinely dissolves round-1 #3: the delete-then-re-create path can no longer mint a birth that equals a killed one.
+- Taking `scheduleBeforeReviews` out of write-once (§3.1 point 2) genuinely dissolves round-1 #2's *permanence* — a later build can settle the contest.
+- `topicDocument.member` (§3.1 point 6) genuinely dissolves round-1 #4: a tomb-only family cannot birth, so a constant content unit is the right shape.
+- Unknown enum names round-tripping verbatim (§3.4) genuinely closes round-1 #10.
+- The cutover's durable phases plus deterministic, idempotent births (§6.2–6.3) make the crash path structural rather than guarded.
+- §4.4's ordering fact — no baseline contains a journaled review — *does* hold for the paths where a device's freeze precedes its first journal pull and the old sync is stopped at phase 4. It is the reinstall path (§6.5) that breaks it.
+- The fixed-point encoder (§3.2), with its exact `round()` definition and cross-compiler vectors, is the right shape of fix for round-1 #6.
+
+**If RECAST, what to fold back:**
+
+- **Pick one `syntheticReview` identity and state its loss.** Either (a) hash the previous content *value* and accept that A→B→A→B is one record, or (b) keep the observed write-id set and *state in §3.3* that two devices observing different live sets mint two lapses — deleting the claim "one transition is one lapse."
+- **Constrain the fold's first step (§4.3):** when the picked baseline's `lastReview` is after the first step's `reviewedAt`, use `reviewedAt` as `lastReview` (or clamp the interval); add the vector.
+- **Rewrite §6.5's reinstall paragraph** against the fact that old-build devices keep writing the old changesets: say the reinstalled device's births need not equal the originals, and define how a deleted-elsewhere record is not resurrected as a ghost.
+- **Reconcile the fixture with §2/§3.1 point 6** — `allowsDeterministicBirth` for `document`/`topicDocument`, the `member` unit, and `syntheticReview`'s identity fields (`contentSha256` vs `replaces`/`answerSha256`) — or say explicitly that the fixture is stale and the design is authoritative.
+- **Specify phase 1's pull** as repeatable and define `S1` against a partial pull and against old-build writes arriving mid-pull.
+
+## Tesla, the Arc-Prophet's Design Strike
+
+**Dark this round.** grok exited 1: the free Grok Build usage limit was reached. A dark seat is a coverage gap, not a vote.
