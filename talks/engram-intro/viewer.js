@@ -9,13 +9,29 @@
   const deck = await (await fetch('source/deck.json')).json();
   document.title = deck.title;
 
-  // One stylesheet link per distinct Google Fonts href in the deck's faces.
-  const hrefs = new Set(Object.values(deck.faces).map((face) => face.href).filter(Boolean));
+  // A 4:3 deck is 1440 wide; every other deck is 16:9 at 1920.
+  const width = deck.size === '4:3' ? 1440 : 1920;
+  const height = 1080;
+  canvas.style.setProperty('--slide-w', `${width}px`);
+  canvas.style.setProperty('--slide-h', `${height}px`);
+
+  // One stylesheet link per distinct Google Fonts href; uploaded font files become @font-face rules.
+  const hrefs = new Set();
+  const faceRules = [];
+  for (const face of Object.values(deck.faces ?? {})) {
+    if (face.href) hrefs.add(face.href);
+    else if (face.src) faceRules.push(`@font-face { font-family: "${face.family}"; src: url("${face.src}"); }`);
+  }
   for (const href of hrefs) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
     document.head.prepend(link);
+  }
+  if (faceRules.length > 0) {
+    const style = document.createElement('style');
+    style.textContent = faceRules.join('\n');
+    document.head.append(style);
   }
 
   const files = await Promise.all(
@@ -24,10 +40,23 @@
   canvas.innerHTML = files.join('\n');
   const slides = [...canvas.querySelectorAll(':scope > section')];
 
+  // Slides features this viewer does not draw; the skill's checklist covers each.
+  const unsupported = {
+    'x-icon': 'icons',
+    'x-embed': 'live embeds',
+    'x-connector[x1]': 'connectors placed by coordinates',
+    '.fragment': 'click-by-click reveals (shown all at once)',
+    '[data-build-in]': 'click-by-click builds (shown all at once)',
+  };
+  for (const [selector, what] of Object.entries(unsupported)) {
+    const found = canvas.querySelectorAll(selector).length;
+    if (found > 0) console.warn(`viewer: ${found} × ${what} (${selector}) not drawn`);
+  }
+
   let current = 0;
 
   const fit = () => {
-    const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    const scale = Math.min(innerWidth / width, innerHeight / height);
     canvas.style.transform = `translate(-50%, -50%) scale(${scale})`;
   };
 
@@ -70,6 +99,17 @@
   document.getElementById('stage').addEventListener('click', (event) => {
     show(event.clientX > innerWidth / 3 ? current + 1 : current - 1);
   });
+
+  // A horizontal swipe on a phone moves one slide.
+  let touchStartX = null;
+  addEventListener('touchstart', (event) => { touchStartX = event.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', (event) => {
+    if (touchStartX === null) return;
+    const dx = event.changedTouches[0].clientX - touchStartX;
+    touchStartX = null;
+    if (Math.abs(dx) > 40) show(dx < 0 ? current + 1 : current - 1);
+  });
+
   document.getElementById('prev').addEventListener('click', () => show(current - 1));
   document.getElementById('next').addEventListener('click', () => show(current + 1));
   document.getElementById('toggle-notes').addEventListener('click', toggleNotes);
@@ -77,4 +117,5 @@
 
   fit();
   show(fromHash());
+  document.body.dataset.ready = 'true';
 })();
