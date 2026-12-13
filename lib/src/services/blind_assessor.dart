@@ -1,10 +1,11 @@
 import 'dart:convert';
 
-import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
+import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' hide Rubric;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
 import '../models/assessment.dart';
 import '../models/rubric.dart';
+import 'anthropic_tool_call.dart';
 import 'retry.dart';
 
 const _toolName = 'grade_answer';
@@ -42,10 +43,10 @@ const _citationSchema = {
   },
 };
 
-const _gradeTool = Tool.custom(
+final _gradeTool = Tool(
   name: _toolName,
   description: "Record the grading of one learner's answer against its rubric.",
-  inputSchema: {
+  inputSchema: InputSchema.fromJson(const {
     'type': 'object',
     'additionalProperties': false,
     'required': ['judgements', 'misconceptions', 'feedback'],
@@ -88,7 +89,7 @@ const _gradeTool = Tool.custom(
       },
       'feedback': {'type': 'string'},
     },
-  },
+  }),
 );
 
 final _promptDigest = PromptDigest.of(
@@ -112,7 +113,7 @@ class BlindAssessor {
     GraderModel model = GraderModel.opus55,
     RatingPolicy policy = RatingPolicy.nothingMissed,
     int maxRetries = 2,
-  }) : _client = client ?? AnthropicClient(apiKey: apiKey),
+  }) : _client = client ?? anthropicClientWithKey(apiKey),
        _model = model,
        _policy = policy,
        _maxRetries = maxRetries;
@@ -140,33 +141,27 @@ class BlindAssessor {
     try {
       response = await retryWithBackoff(
         maxRetries: _maxRetries,
-        () => _client.createMessage(
-          request: CreateMessageRequest(
-            model: Model.modelId(_model.id),
+        () => _client.messages.create(
+          MessageCreateRequest(
+            model: _model.id,
             maxTokens: 4096,
-            system: const CreateMessageRequestSystem.text(_systemPrompt),
-            tools: const [_gradeTool],
-            toolChoice: const ToolChoice(
-              type: ToolChoiceType.auto,
-              disableParallelToolUse: true,
-            ),
+            system: SystemPrompt.text(_systemPrompt),
+            tools: [ToolDefinition.custom(_gradeTool)],
+            toolChoice: ToolChoice.auto(disableParallelToolUse: true),
             messages: [
-              Message(
-                role: MessageRole.user,
-                content: MessageContent.text(
-                  jsonEncode({
-                    'question': question,
-                    'reference_answer': referenceAnswer,
-                    'rubric': [
-                      for (final (i, c) in rubric.criteria.indexed)
-                        {'index': i, 'criterion': c},
-                    ],
-                    'learner_answer': production.text,
-                    'learner_tokens': [
-                      for (final token in production.tokens) token.text,
-                    ],
-                  }),
-                ),
+              InputMessage.user(
+                jsonEncode({
+                  'question': question,
+                  'reference_answer': referenceAnswer,
+                  'rubric': [
+                    for (final (i, c) in rubric.criteria.indexed)
+                      {'index': i, 'criterion': c},
+                  ],
+                  'learner_answer': production.text,
+                  'learner_tokens': [
+                    for (final token in production.tokens) token.text,
+                  ],
+                }),
               ),
             ],
           ),
@@ -176,15 +171,7 @@ class BlindAssessor {
       return GradingFailed(GradingFailure.requestFailed, '$e');
     }
 
-    Map<String, dynamic>? input;
-    if (response.content case MessageContentBlocks(value: final blocks)) {
-      for (final block in blocks) {
-        if (block case ToolUseBlock(name: _toolName, input: final toolInput)) {
-          input = toolInput;
-          break;
-        }
-      }
-    }
+    final input = toolInputNamed(response, _toolName);
     if (input == null) {
       return GradingFailed(
         GradingFailure.noToolCall,

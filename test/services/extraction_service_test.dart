@@ -5,9 +5,14 @@ import 'package:engram/src/services/extraction_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-class MockAnthropicClient extends Mock implements AnthropicClient {}
+class MockMessagesResource extends Mock implements MessagesResource {}
 
-class FakeCreateMessageRequest extends Fake implements CreateMessageRequest {}
+class MockAnthropicClient extends Fake implements AnthropicClient {
+  @override
+  final MockMessagesResource messages = MockMessagesResource();
+}
+
+class FakeMessageCreateRequest extends Fake implements MessageCreateRequest {}
 
 /// Helper to build a Message with a tool use block containing the given input.
 Message _toolUseMessage(
@@ -18,9 +23,7 @@ Message _toolUseMessage(
     id: 'msg-test',
     role: MessageRole.assistant,
     stopReason: StopReason.toolUse,
-    content: MessageContent.blocks([
-      Block.toolUse(id: 'tu-1', name: toolName, input: input),
-    ]),
+    content: [ToolUseBlock(id: 'tu-1', name: toolName, input: input)],
     model: 'claude-sonnet-4-5-20250929',
     type: 'message',
     usage: const Usage(inputTokens: 10, outputTokens: 10),
@@ -32,7 +35,7 @@ void main() {
   late ExtractionService service;
 
   setUpAll(() {
-    registerFallbackValue(FakeCreateMessageRequest());
+    registerFallbackValue(FakeMessageCreateRequest());
   });
 
   setUp(() {
@@ -49,9 +52,7 @@ void main() {
         'answer': 'A.',
         'rubric': rubric,
       };
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [
             {'id': 'c1', 'name': 'C', 'description': 'D'},
@@ -80,9 +81,7 @@ void main() {
     });
 
     test('sub-concept split counts rejected rubrics too', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage(toolName: 'suggest_sub_concepts', {
           'subConcepts': [
             {
@@ -128,9 +127,7 @@ void main() {
     test('preserves relationships referencing existing concept IDs', () async {
       // Claude returns a concept "new-concept" and a relationship from
       // "new-concept" to "existing-concept" (which is already in the graph).
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [
             {
@@ -171,9 +168,7 @@ void main() {
     });
 
     test('drops relationships referencing unknown concept IDs', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [
             {'id': 'c1', 'name': 'Concept 1', 'description': 'Desc'},
@@ -201,9 +196,7 @@ void main() {
     test('allows relationships between two existing concept IDs', () async {
       // Claude might create a relationship between two concepts already in
       // the graph (neither is newly extracted in this document).
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [
             {
@@ -236,9 +229,7 @@ void main() {
     });
 
     test('quiz items referencing existing concepts are preserved', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [],
           'relationships': [],
@@ -265,9 +256,7 @@ void main() {
     });
 
     test('quiz items referencing unknown concepts are dropped', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [
             {'id': 'c1', 'name': 'C1', 'description': 'Desc'},
@@ -302,9 +291,7 @@ void main() {
     test(
       'without existing IDs, only intra-document relationships pass',
       () async {
-        when(
-          () => mockClient.createMessage(request: any(named: 'request')),
-        ).thenAnswer(
+        when(() => mockClient.messages.create(any())).thenAnswer(
           (_) async => _toolUseMessage({
             'concepts': [
               {'id': 'c1', 'name': 'C1', 'description': 'D1'},
@@ -342,9 +329,7 @@ void main() {
 
   group('ExtractionService typed relationships', () {
     test('parses explicit type from extraction result', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _toolUseMessage({
           'concepts': [
             {'id': 'c1', 'name': 'C1', 'description': 'D1'},
@@ -391,9 +376,7 @@ void main() {
     test(
       'handles missing type field gracefully (falls back to inference)',
       () async {
-        when(
-          () => mockClient.createMessage(request: any(named: 'request')),
-        ).thenAnswer(
+        when(() => mockClient.messages.create(any())).thenAnswer(
           (_) async => _toolUseMessage({
             'concepts': [
               {'id': 'c1', 'name': 'C1', 'description': 'D1'},
@@ -431,13 +414,13 @@ void main() {
     test(
       'includes calibration note when predictionAccuracy is provided',
       () async {
-        CreateMessageRequest? capturedRequest;
+        MessageCreateRequest? capturedRequest;
 
-        when(
-          () => mockClient.createMessage(request: any(named: 'request')),
-        ).thenAnswer((invocation) async {
+        when(() => mockClient.messages.create(any())).thenAnswer((
+          invocation,
+        ) async {
           capturedRequest =
-              invocation.namedArguments[#request] as CreateMessageRequest;
+              invocation.positionalArguments.first as MessageCreateRequest;
           return _toolUseMessage({
             'concepts': [],
             'relationships': [],
@@ -464,7 +447,7 @@ void main() {
 
         expect(capturedRequest, isNotNull);
         final message = capturedRequest!.messages.first;
-        final text = (message.content as MessageContentText).value;
+        final text = (message.content as TextMessageContent).text;
 
         expect(text, contains('Difficulty calibration'));
         expect(text, contains('10 cards'));
@@ -476,13 +459,13 @@ void main() {
     );
 
     test('omits calibration note when predictionAccuracy is null', () async {
-      CreateMessageRequest? capturedRequest;
+      MessageCreateRequest? capturedRequest;
 
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer((invocation) async {
+      when(() => mockClient.messages.create(any())).thenAnswer((
+        invocation,
+      ) async {
         capturedRequest =
-            invocation.namedArguments[#request] as CreateMessageRequest;
+            invocation.positionalArguments.first as MessageCreateRequest;
         return _toolUseMessage({
           'concepts': [],
           'relationships': [],
@@ -497,18 +480,18 @@ void main() {
 
       expect(capturedRequest, isNotNull);
       final message = capturedRequest!.messages.first;
-      final text = (message.content as MessageContentText).value;
+      final text = (message.content as TextMessageContent).text;
       expect(text, isNot(contains('Difficulty calibration')));
     });
 
     test('omits calibration note when evaluatedCount is 0', () async {
-      CreateMessageRequest? capturedRequest;
+      MessageCreateRequest? capturedRequest;
 
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer((invocation) async {
+      when(() => mockClient.messages.create(any())).thenAnswer((
+        invocation,
+      ) async {
         capturedRequest =
-            invocation.namedArguments[#request] as CreateMessageRequest;
+            invocation.positionalArguments.first as MessageCreateRequest;
         return _toolUseMessage({
           'concepts': [],
           'relationships': [],
@@ -524,7 +507,7 @@ void main() {
 
       expect(capturedRequest, isNotNull);
       final message = capturedRequest!.messages.first;
-      final text = (message.content as MessageContentText).value;
+      final text = (message.content as TextMessageContent).text;
       expect(text, isNot(contains('Difficulty calibration')));
     });
   });

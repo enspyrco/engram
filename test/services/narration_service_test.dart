@@ -3,9 +3,14 @@ import 'package:engram/src/services/narration_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-class MockAnthropicClient extends Mock implements AnthropicClient {}
+class MockMessagesResource extends Mock implements MessagesResource {}
 
-class FakeCreateMessageRequest extends Fake implements CreateMessageRequest {}
+class MockAnthropicClient extends Fake implements AnthropicClient {
+  @override
+  final MockMessagesResource messages = MockMessagesResource();
+}
+
+class FakeMessageCreateRequest extends Fake implements MessageCreateRequest {}
 
 /// Helper to build a Message with a tool use block for generate_narration.
 Message _narrationToolUseMessage(Map<String, dynamic> input) {
@@ -13,9 +18,9 @@ Message _narrationToolUseMessage(Map<String, dynamic> input) {
     id: 'msg-narr-test',
     role: MessageRole.assistant,
     stopReason: StopReason.toolUse,
-    content: MessageContent.blocks([
-      Block.toolUse(id: 'tu-1', name: 'generate_narration', input: input),
-    ]),
+    content: [
+      ToolUseBlock(id: 'tu-1', name: 'generate_narration', input: input),
+    ],
     model: 'claude-sonnet-4-5-20250929',
     type: 'message',
     usage: const Usage(inputTokens: 100, outputTokens: 200),
@@ -27,7 +32,7 @@ void main() {
   late NarrationService service;
 
   setUpAll(() {
-    registerFallbackValue(FakeCreateMessageRequest());
+    registerFallbackValue(FakeMessageCreateRequest());
   });
 
   setUp(() {
@@ -37,9 +42,7 @@ void main() {
 
   group('NarrationService', () {
     test('generates annotated narration script via forced tool use', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _narrationToolUseMessage({
           'annotated_script':
               '[CONCEPT:spaced-rep]Spaced repetition[/CONCEPT] is a learning '
@@ -71,14 +74,13 @@ void main() {
     });
 
     test('passes concept names and relationships in prompt', () async {
-      CreateMessageRequest? capturedRequest;
+      MessageCreateRequest? capturedRequest;
 
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer((invocation) async {
+      when(() => mockClient.messages.create(any())).thenAnswer((
+        invocation,
+      ) async {
         capturedRequest =
-            invocation.namedArguments[const Symbol('request')]
-                as CreateMessageRequest;
+            invocation.positionalArguments.first as MessageCreateRequest;
         return _narrationToolUseMessage({
           'annotated_script': '[CONCEPT:a]Alpha[/CONCEPT].',
         });
@@ -102,7 +104,7 @@ void main() {
       // Verify the user message contains concept info.
       final userContent = capturedRequest!.messages.first.content;
       final text = switch (userContent) {
-        MessageContentText(:final text) => text,
+        TextMessageContent(text: final text) => text,
         _ => '',
       };
       expect(text, contains('Alpha'));
@@ -111,14 +113,12 @@ void main() {
     });
 
     test('throws NarrationException when Claude returns no tool use', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => const Message(
           id: 'msg-no-tool',
           role: MessageRole.assistant,
           stopReason: StopReason.endTurn,
-          content: MessageContent.text('Here is a narration...'),
+          content: [TextBlock(text: 'Here is a narration...')],
           model: 'claude-sonnet-4-5-20250929',
           type: 'message',
           usage: Usage(inputTokens: 10, outputTokens: 10),
@@ -135,9 +135,7 @@ void main() {
     });
 
     test('handles empty concept list gracefully', () async {
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClient.messages.create(any())).thenAnswer(
         (_) async => _narrationToolUseMessage({
           'annotated_script': 'No concepts to narrate.',
         }),
@@ -152,14 +150,13 @@ void main() {
     });
 
     test('uses forced tool choice for generate_narration', () async {
-      CreateMessageRequest? capturedRequest;
+      MessageCreateRequest? capturedRequest;
 
-      when(
-        () => mockClient.createMessage(request: any(named: 'request')),
-      ).thenAnswer((invocation) async {
+      when(() => mockClient.messages.create(any())).thenAnswer((
+        invocation,
+      ) async {
         capturedRequest =
-            invocation.namedArguments[const Symbol('request')]
-                as CreateMessageRequest;
+            invocation.positionalArguments.first as MessageCreateRequest;
         return _narrationToolUseMessage({
           'annotated_script': '[CONCEPT:a]A[/CONCEPT].',
         });
@@ -170,8 +167,14 @@ void main() {
         relationships: [],
       );
 
-      expect(capturedRequest!.toolChoice?.type, ToolChoiceType.tool);
-      expect(capturedRequest!.toolChoice?.name, 'generate_narration');
+      expect(
+        capturedRequest!.toolChoice,
+        isA<ToolChoiceTool>().having(
+          (c) => c.name,
+          'name',
+          'generate_narration',
+        ),
+      );
     });
   });
 }
