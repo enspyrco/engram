@@ -17,6 +17,8 @@ jobs:
           flutter-version: 3.50.3
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed .
+      # The Pages landing page is generated from README.md and talks/.
+      - run: dart run tool/landing_page.dart --check
       # is_lint_rules reports infos, so analysis must treat infos as fatal.
       - run: flutter analyze --fatal-infos
       # A plugin that fails to load reports "No issues found", so prove it ran.
