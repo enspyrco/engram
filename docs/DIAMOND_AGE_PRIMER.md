@@ -79,3 +79,21 @@ is specified in [PRIMER_BRIDGE.md](PRIMER_BRIDGE.md).
    FSRS. Flashcard UI retires.
 4. The editorial loop: FSRS + GapAnalyzer choose the day's story; the
    learner file personalizes it.
+
+## Since then
+
+The assessment half of this direction is now its own goal,
+[#193 assessment by story](https://github.com/enspyrco/engram/issues/193),
+with a first slice in [#194](https://github.com/enspyrco/engram/issues/194).
+Two things have moved since the decision above:
+
+- **The asking moved into the story.** A story beat has a character ask the
+  learner to apply a concept, and the blind assessor grades the answer
+  against the concept's rubric. That grade replaces the card review. The
+  Socratic trial after the story (step 2 of *What teaching looks like*) is
+  still the vision, but grading no longer waits for it.
+- **The rating rules come from the assessor, not the trial gates.** A
+  misconception is Again, a missed criterion is Hard, and every criterion
+  met is Good. The assessor never gives Easy: a written answer can show
+  understanding, but it can't show effortless recall. That replaces the
+  struggled/passed/final-gate mapping in the table above.
