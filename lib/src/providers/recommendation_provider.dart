@@ -232,7 +232,7 @@ class RecommendationNotifier extends Notifier<RecommendationState> {
       // Capture new concept IDs for glow animation.
       final newConceptIds = extraction.concepts.map((c) => c.id).toSet();
 
-      // 5. Merge into graph via non-staggered ingest.
+      // 5. Merge into graph.
       await ref
           .read(knowledgeGraphProvider.notifier)
           .ingestExtraction(

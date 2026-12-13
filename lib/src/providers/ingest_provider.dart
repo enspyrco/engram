@@ -14,6 +14,7 @@ import '../models/relationship.dart';
 import '../models/topic.dart';
 import '../services/extraction_service.dart';
 import 'clock_provider.dart';
+import 'concept_reveal_pause_provider.dart';
 import 'difficulty_evaluation_provider.dart';
 import 'knowledge_graph_provider.dart';
 import 'service_providers.dart';
@@ -357,47 +358,15 @@ class IngestNotifier extends Notifier<IngestState> {
           docId,
         );
 
-        // Merge into graph with staggered animation
-        state = state.copyWith(
-          statusMessage: 'Adding ${augmented.concepts.length} concepts...',
-          sessionConceptIds: state.sessionConceptIds.addAll(
-            augmented.concepts.map((c) => c.id),
-          ),
+        await _commitAndReveal(
+          augmented,
+          documentId: docId,
+          documentTitle: docTitle,
+          updatedAt: updatedAt,
+          collectionId: collectionId,
+          collectionName: collectionName,
+          documentText: content,
         );
-        debugPrint('[Ingest] Adding concepts to graph...');
-        try {
-          await graphNotifier
-              .staggeredIngestExtraction(
-                augmented,
-                documentId: docId,
-                documentTitle: docTitle,
-                updatedAt: updatedAt,
-                collectionId: collectionId,
-                collectionName: collectionName,
-                documentText: content,
-              )
-              .timeout(
-                const Duration(minutes: 2),
-                onTimeout:
-                    () =>
-                        throw TimeoutException(
-                          'Staggered ingestion timed out after 2 min',
-                        ),
-              );
-          debugPrint('[Ingest] Saved successfully');
-        } on TimeoutException {
-          // No later write picks an extraction up again. If it never
-          // committed, its document row wasn't written either, so the next
-          // ingest re-extracts it instead of skipping it as unchanged.
-          debugPrint(
-            '[Ingest] Ingest of "$docTitle" timed out; '
-            're-run ingest if its concepts are missing',
-          );
-          state = state.copyWith(
-            statusMessage:
-                'Timed out; re-run ingest if this document is missing',
-          );
-        }
 
         graph = ref.read(knowledgeGraphProvider).value ?? graph;
         extracted++;
@@ -583,49 +552,15 @@ class IngestNotifier extends Notifier<IngestState> {
           docId,
         );
 
-        // Merge into graph — staggered for live knowledge graph animation.
-        // Register session concept IDs first so the live graph filter can
-        // show nodes as they appear during staggered ingestion.
-        state = state.copyWith(
-          statusMessage: 'Adding ${augmented.concepts.length} concepts...',
-          sessionConceptIds: state.sessionConceptIds.addAll(
-            augmented.concepts.map((c) => c.id),
-          ),
+        await _commitAndReveal(
+          augmented,
+          documentId: docId,
+          documentTitle: docTitle,
+          updatedAt: updatedAt,
+          collectionId: collectionId,
+          collectionName: collectionName,
+          documentText: content,
         );
-        debugPrint('[Ingest] Adding concepts to graph...');
-        try {
-          await graphNotifier
-              .staggeredIngestExtraction(
-                augmented,
-                documentId: docId,
-                documentTitle: docTitle,
-                updatedAt: updatedAt,
-                collectionId: collectionId,
-                collectionName: collectionName,
-                documentText: content,
-              )
-              .timeout(
-                const Duration(minutes: 2),
-                onTimeout:
-                    () =>
-                        throw TimeoutException(
-                          'Staggered ingestion timed out after 2 min',
-                        ),
-              );
-          debugPrint('[Ingest] Saved successfully');
-        } on TimeoutException {
-          // No later write picks an extraction up again. If it never
-          // committed, its document row wasn't written either, so the next
-          // ingest re-extracts it instead of skipping it as unchanged.
-          debugPrint(
-            '[Ingest] Ingest of "$docTitle" timed out; '
-            're-run ingest if its concepts are missing',
-          );
-          state = state.copyWith(
-            statusMessage:
-                'Timed out; re-run ingest if this document is missing',
-          );
-        }
 
         graph = ref.read(knowledgeGraphProvider).value ?? graph;
         extracted++;
@@ -665,6 +600,73 @@ class IngestNotifier extends Notifier<IngestState> {
   /// Takes at most 3 items per document to avoid excessive API calls.
   /// Failures are non-fatal — the original high-difficulty items are kept
   /// regardless (FSRS mean reversion will adjust difficulty over time).
+  /// Commits [extraction] to the graph in one step, then reveals its concepts
+  /// on the live ingest graph a few at a time.
+  ///
+  /// The animation only grows [IngestState.sessionConceptIds], the filter the
+  /// ingest screen draws the graph through. The graph itself is published
+  /// once, so a review made while concepts are appearing is never overwritten
+  /// by an older copy.
+  Future<void> _commitAndReveal(
+    ExtractionResult extraction, {
+    required String documentId,
+    required String documentTitle,
+    required String updatedAt,
+    String? collectionId,
+    String? collectionName,
+    String? documentText,
+  }) async {
+    final conceptIds = extraction.concepts.map((c) => c.id).toList();
+    state = state.copyWith(
+      statusMessage: 'Adding ${conceptIds.length} concepts...',
+    );
+    debugPrint('[Ingest] Adding concepts to graph...');
+    try {
+      await ref
+          .read(knowledgeGraphProvider.notifier)
+          .ingestExtraction(
+            extraction,
+            documentId: documentId,
+            documentTitle: documentTitle,
+            updatedAt: updatedAt,
+            collectionId: collectionId,
+            collectionName: collectionName,
+            documentText: documentText,
+          )
+          .timeout(
+            const Duration(minutes: 2),
+            onTimeout:
+                () => throw TimeoutException('Ingestion timed out after 2 min'),
+          );
+      debugPrint('[Ingest] Saved successfully');
+    } on TimeoutException {
+      // No later write picks an extraction up again. If it never committed,
+      // its document row wasn't written either, so the next ingest
+      // re-extracts it instead of skipping it as unchanged.
+      debugPrint(
+        '[Ingest] Ingest of "$documentTitle" timed out; '
+        're-run ingest if its concepts are missing',
+      );
+      state = state.copyWith(
+        statusMessage: 'Timed out; re-run ingest if this document is missing',
+      );
+      return;
+    }
+
+    final pause = ref.read(conceptRevealPauseProvider);
+    for (var i = 0; i < conceptIds.length; i += _conceptsRevealedPerBatch) {
+      final end = (i + _conceptsRevealedPerBatch).clamp(0, conceptIds.length);
+      state = state.copyWith(
+        sessionConceptIds: state.sessionConceptIds.addAll(
+          conceptIds.sublist(i, end),
+        ),
+      );
+      await pause();
+    }
+  }
+
+  static const _conceptsRevealedPerBatch = 3;
+
   Future<ExtractionResult> _autoSplitHighDifficulty(
     ExtractionResult result,
     ExtractionService extraction,
