@@ -25,11 +25,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     try {
       final auth = ref.read(firebaseAuthProvider);
       final firestore = ref.read(firestoreProvider);
-      final googleSignIn = ref.read(googleSignInProvider);
       await signInWithGoogle(
         auth,
         firestore: firestore,
-        googleSignIn: googleSignIn,
+        readyGoogleSignIn: () => ref.read(googleSignInProvider.future),
       );
     } catch (e) {
       if (mounted) {
