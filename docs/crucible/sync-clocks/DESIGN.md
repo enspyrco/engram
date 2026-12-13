@@ -2,6 +2,13 @@
 
 Design note for https://github.com/enspyrco/engram/issues/171 and https://github.com/enspyrco/engram/issues/173. Round 2, 2026-11-21, after a 4-of-4 RECAST (`TEMPER.md`). It must settle before the rubric backfill that `docs/crucible/dialogue-sessions/TEMPER.md` lists as a prerequisite for the assessor.
 
+**Where this stands (updated 2026-12-14):**
+
+- **Layer 1 shipped** in https://github.com/enspyrco/engram-history/pull/174 (merged 2026-11-21). `save(graph)` and `_tombstoneOrphans` are gone; every write names its rows. Sections 1 and 2 are the record of why.
+- **Layer 2 is no longer the two-table split or a per-field clock.** On 2026-11-23 engram adopted codraw's merge units, from the shared package https://github.com/enspyrco/record_sync_journal, which has no clocks at all. Section 3 describes it. Reviews became write-once records (section 4).
+- **Engram moves off Firestore**, following codraw: https://github.com/enspyrco/engram/issues/181. Each device keeps its own journal in place of the shared `sync_log_v2`.
+- **Log cleanup and tombstone purge were removed** in https://github.com/enspyrco/engram-history/pull/179: nothing is deleted from the log, and `purgeTombstones` is deleted.
+
 ## 1. The producer: where a row gets its timestamp
 
 Sync is last-writer-wins per row. Each row carries one clock string (`hlc`), and when two devices disagree about a row, the one with the later clock wins and replaces the whole row. For that to be correct, a row's clock has to mean **"when this row last changed."**
@@ -22,7 +29,7 @@ Full-graph `save` runs on every ingest and on several smaller edits:
 
 | Caller | File |
 |---|---|
-| `ingestExtraction`, `staggeredIngestExtraction` | `lib/src/providers/knowledge_graph_provider.dart` |
+| `ingestExtraction` | `lib/src/providers/knowledge_graph_provider.dart` |
 | `splitConcept`, `backfillCollectionInfo`, `upsertTopic` (and topic delete) | same |
 | topic auto-migration in `build()` | same |
 | `startIngestion`, `startTopicIngestion` (collection backfill) | `lib/src/providers/ingest_provider.dart` |
@@ -55,7 +62,7 @@ Round 1 proposed keeping `save(graph)` and skipping rows equal to the stored one
 
 | Caller | Mutation |
 |---|---|
-| `ingestExtraction`, `staggeredIngestExtraction` | `applyExtraction(document, upserted concepts/relationships/quiz items, removed ids)` |
+| `ingestExtraction` | `applyExtraction(document, upserted concepts/relationships/quiz items, removed ids)` |
 | `upsertTopic`, topic delete, topic auto-migration | `upsertTopics(topics)`, `removeTopic(id)` |
 | `splitConcept` | already additive: `saveSplitData` |
 | `backfillCollectionInfo`, collection backfill in ingest | `updateDocumentMetadata(documents)` |
@@ -73,50 +80,60 @@ Each mutation runs in one transaction with one clock reading, applied only to th
 2. Absence-deletion interleaving: A takes a snapshot, B's new card merges into A, then A commits an unrelated mutation built from the snapshot. B's card stays active on both devices. This is a real path today through the fire-and-forget `upsertTopic` and `backfillCollectionInfo` saves, not only the staggered ingest. **Reproduced on `main`** (2026-11-21): the same scenario written against `save()` leaves A with `['c1']`, B's ingested `c9` tombstoned.
 3. Re-extraction of a document removes exactly the cards it replaced and leaves cards from other documents alone.
 
-## 3. Layer 2: the same card, two writers, two tables
+## 3. Layer 2: merge units from `record_sync_journal` (decided 2026-11-23)
 
-A quiz item is written by two kinds of activity that don't know about each other:
+A quiz item is written by two kinds of activity that don't know about each other: extraction and editing write its content, and reviewing writes its schedule. With one row and one clock, a review on one device overwrites a rubric backfill on another, even though the two writes touch different fields. That's issue 171. Issue 177 is the same shape on topics and document rows.
 
-- **Content**, written by extraction and editing: `question`, `answer`, `rubric`, `concept_id`, `predicted_difficulty`, `is_deleted`.
-- **Scheduling**, written by reviewing: `interval`, `next_review`, `last_review`, `difficulty`, `stability`, `fsrs_state`, `lapses`, `review_count`.
+**What replaced the earlier plan.** This section used to propose splitting quiz items into a content table and a schedule table, and section 5a then asked whether every table needed a clock per field. Both answers kept a clock deciding which write wins. The decision on https://github.com/enspyrco/engram/issues/177#issuecomment-7089758665 skipped a fresh temper and adopted the model codraw had already built and tempered. The shared code is https://github.com/enspyrco/record_sync_journal (its own repository, consumed as a git dependency pinned to a ref, not a `path:`). The record types below were agreed with codraw on https://github.com/enspyrco/engram/issues/177#issuecomment-7090483039.
 
-With one row and one clock, a review on B (later) overwrites a rubric backfill on A (earlier), even though the two writes touch different columns. That's issue 171.
+**The model, in plain terms:**
 
-**Round 1 proposed two clocks on one row. The temper recast it as two tables**, `quiz_item_content` and `quiz_item_schedule`, sharing the card id, each with one `hlc` that once again means "this row last changed". Two clocks on one row would have needed a new merge that writes only the winning group's columns. `insertOrReplace` writes the whole row and resets absent columns to NULL; a schedule winner would carry `is_deleted = false` and resurrect a tombstone; the same-node echo filter would drop a row mixing A's content with B's schedule; and `getLastModified`, `purgeTombstones` and clock reception all assume one clock per row. With two tables, none of that changes: each table is an ordinary single-writer table, and the existing row-level merge, echo filter, purge and changeset code are already correct for it.
+- **A unit** is a named group of a record's fields that is always written whole. Every record also has a `_tomb` unit for deletion.
+- **A write names the writes it replaces.** Each unit write lists the live writes its author had seen (`kills`). A unit's value is every write nobody has replaced. There is no clock, and nothing picks a winner: when two devices write the same unit without seeing each other, both values are shown (`contested`) until a write that names them both settles it.
+- **Each device keeps its own journal.** A local write *is* the log entry, in place of a shared log every device appends to (https://github.com/enspyrco/engram/issues/181).
 
-- **Deletion lives in content.** A review arriving for a deleted card updates the schedule row, and the card stays deleted because the content row says so. Resurrection needs a later content write. Tombstone purge for quiz items purges both rows by the content row's clock.
-- **Who writes which row:** a review writes only the schedule row. Extraction writes the content row, and creates a schedule row only when the card id is new. It never overwrites an existing schedule row (but see the open question below). The rubric backfill is a content-row write.
-- **Reading:** `load()` joins the two tables. A content row with no schedule row yet (the schedule hasn't synced) gets the default new-card schedule. A schedule row with no content row is not shown.
-- **Rows always travel whole.** The question of "not sent" versus null disappears for new rows: a content row is complete whenever its clock advances. The only gap is `sync_log` history from before https://github.com/enspyrco/engram-history/pull/146, which has no `rubric` key; the decoder reads that one historical case as "leave the local value", at the decode boundary, with no third state on the wire.
+This makes issue 171 impossible rather than unlikely. A review and a content edit are writes to different units, so neither can replace the other.
 
-**Migration.** Schema bump: copy each `drift_quiz_items` row into both tables, both with the old `hlc` (exactly the old meaning, so history replays correctly), then drop the old table.
+**Engram's units:**
 
-**Mixed builds.** An old build keeps doing whole-graph saves, and an old row read as both content and schedule would hand a stale save full authority over both. So:
+| Record | Units |
+|---|---|
+| concept | body (name, description, sourceDocumentId, tags, parentConceptId) · embedding · `_tomb` |
+| relationship | body (from, to, label, description, type) · `_tomb` |
+| quizItem | content (conceptId, question, answer, rubric) · predicted (predictedDifficulty, written once at first extraction) · `_tomb`. There is no schedule unit: the schedule is computed from reviews (section 4) |
+| review | event (quizItemId, rating, reviewedAt, desiredRetention) · `_tomb` |
+| document | ingest (title, updatedAt, ingestedAt, ingestedText) · collection (collectionId, collectionName) · `_tomb` |
+| topic | created · name · description · ingested (lastIngestedAt) · `_tomb` |
+| topicDocument | `_tomb` only |
 
-- Layer 2 ships only after layer 1 has been released and every one of the person's syncing devices has reported a layer-1 version. Each pushed changeset already records `nodeId`; it gains a `protocol` number.
-- Old-shape `drift_quiz_items` rows are decoded only from `sync_log` entries older than the cut-over, up to the existing cleanup horizon. A live push from a build below the minimum protocol is refused and the device is told to update, not merged.
+**Still open** (from the agreement comment):
 
-## 4. Option B: reviews as events (deferred, and why)
+- **Contention on re-extraction.** concept.body and quizItem.content will show two values when two devices re-extract the same document offline. Should re-extraction be one device's job?
+- **Fractional numbers on the wire.** The package's canonical JSON has no doubles, so `desiredRetention` and `predictedDifficulty` must travel as fixed-point integers.
+- **`predicted` written once per device.** If two devices both do a card's first extraction offline, the unit holds two values. No person edits it, so engram's scheduler picks one deterministically when it reads. The package itself never picks.
+- **Identity families** for composite ids (topicDocument) and external ids (the Outline document id).
 
-Scheduling state is really a summary of the reviews that happened. Store the reviews instead, as an append-only set (`review_id, quiz_item_id, rating, reviewed_at, desired_retention`), and compute FSRS state by replaying them in time order. Merging two append-only sets is just their union, so **two offline reviews of the same card both count**. Under layer 2, one of them is thrown away.
+## 4. Reviews as records (adopted for layer 2)
 
-This fixes a different harm from issue 171: concurrent review of the *same* card, not a broad write overwriting a narrow one. For one person with two devices it's rare, so it's an accepted limitation for now, owned by this note. Layer 2's schedule table becomes a derived cache if B is built later. It doesn't block B.
+Scheduling state is really a summary of the reviews that happened. So each review is its own record, written once under a fresh id and never changed. A card's FSRS schedule is computed by replaying its reviews in `reviewedAt` order. Two offline reviews of the same card are two records, and **both count**; neither can overwrite the other.
+
+This was deferred in round 2 as a fix for a rarer harm (two devices reviewing the same card). It was adopted on 2026-11-23 because it also removes the quiz item's schedule fields from anything a content write can touch.
+
+`reviewedAt` is data that the replay sorts by. It is never a rule for deciding which write wins.
 
 ## 5. Order of work
 
-1. **Layer 1 PR** (https://github.com/enspyrco/engram/issues/173): the mutations in section 2, deletion of `save(graph)` and `_tombstoneOrphans`, and the three tests. No wire change.
-2. Release layer 1; wait for every device on the protocol to report it.
-3. **Layer 2 PR** (issue 171): two tables, migration, protocol number and refusal, `load()` join. Convergence tests sent through JSON: reordered and repeated delivery, deletion plus review, content edit plus review, pre-146 history row.
-4. Then the rubric backfill, as content-row writes.
-5. Option B only if concurrent same-card review loss is observed.
+1. ~~**Layer 1**~~: shipped in https://github.com/enspyrco/engram-history/pull/174 (closes https://github.com/enspyrco/engram/issues/173).
+2. **`record_sync_journal`** is built in its own repository, from codraw's B2 design (step 1a). Engram declares its record types against it early, but doesn't build on any stamp comparison.
+3. **Engram onto the journal**: units for every record type, reviews as records, and storage behind the package's `JournalStore`, written over Drift.
+4. **Off Firestore** (https://github.com/enspyrco/engram/issues/181): the per-device journal replaces `sync_log_v2`, with whatever transport codraw settles on. The social and team features are shared between people rather than per-device, so they need a decision about where they live before this starts.
+5. **Then the rubric backfill**, as quizItem content writes.
 
-## 5a. What the code cage-match found: the clock is still per row (escalation)
+## 5a. What the code cage-match found (resolved by section 3)
 
-PR https://github.com/enspyrco/engram-history/pull/174 hit the 3-round cap without a clean round. Rounds 2 and 3 found one class four times: a write carrying more than it changed (the whole topic at the end of ingest, the whole document row on backfill, the topic row on a link-only edit). Each was fixed by making the write column-scoped. Carnot's round-3 finding names why that can't be the end of it:
+PR https://github.com/enspyrco/engram-history/pull/174's review found one class of bug four times: a write carrying more than it changed. Each was fixed by making the write cover only the columns it changed. But a column-scoped write still advanced the row's single clock, so an unsynced edit to a *different* field of the same row on another device lost the whole row (issue 177). This section then asked whether every table needed a clock per field, or a table split per writer.
 
-**The producer is the per-row clock itself.** A column-scoped write leaves the other columns as storage has them, which protects edits already merged. But it still advances the row's single clock, so an edit to a *different* field of the same row on another device, not yet synced, loses the whole row to it. Example: B renames topic t1; A, before syncing, marks t1 ingested; A's later clock wins t1's row, and B's rename is gone everywhere.
-
-That is the same shape as issue 171 (content vs schedule on a quiz row), on topics and document rows too. Layer 2 as written fixes it for quiz items only, by splitting the table so each row has one writer. Before layer 2 is built, its temper should answer the general question: **per-field clocks (an LWW register per column) for every table, or a table split per writer where writers are few?** A per-field register makes "a write changes only its fields" true at merge time as well as at write time, and dissolves the column-scoping as a special case. Its cost is the wire format: each field travels with its own clock.
+Merge units answer it without either. A write covers exactly one unit, and with no clock there is nothing for an unrelated write to advance.
 
 ## 6. Card identity across re-extraction (decided 2026-11-21: middle path)
 
@@ -124,8 +141,8 @@ Today quiz ids are not stable: the extraction prompt reuses concept ids but inve
 
 Decision: the extraction prompt receives the document's existing cards (as it already receives concept ids) and reuses a card's id when the new card tests the same fact, flagging whether the answer's meaning changed.
 
-- **Reworded, same fact:** keep the schedule. Only the content row changes.
+- **Reworded, same fact:** keep the schedule. Only the quizItem content unit changes.
 - **Answer's meaning changed:** record a lapse, an FSRS "Again" at re-extraction time, which keeps difficulty, shrinks stability by FSRS's post-lapse rule, and brings the card due soon.
 - **No match:** a new card with a fresh schedule; the unmatched old card is dropped.
 
-Under layer 2, a reword is a content-row write only; a changed answer is a content-row write plus a schedule-row write. The open risk is whether Claude judges "same fact" reliably; text comparison can't, because Claude rephrases every time.
+Under layer 2, a reword is a content-unit write only. A changed answer is a content-unit write plus a synthetic "Again" review record. That record's id is derived from the card id and the new content's canonical bytes, so two devices making the same change produce one record and the replay counts one lapse. The open risk is whether Claude judges "same fact" reliably; text comparison can't, because Claude rephrases every time.
