@@ -449,7 +449,7 @@ class _DebugOverlay extends StatelessWidget {
     return ValueListenableBuilder<_DebugInfo>(
       valueListenable: notifier,
       builder:
-          (_, info, __) => Container(
+          (_, info, _) => Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: Colors.black87,

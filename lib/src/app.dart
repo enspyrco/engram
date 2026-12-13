@@ -44,7 +44,7 @@ class _AuthGate extends ConsumerWidget {
       loading:
           () =>
               const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (_, __) => const SignInScreen(),
+      error: (_, _) => const SignInScreen(),
     );
   }
 }

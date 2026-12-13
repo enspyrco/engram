@@ -94,7 +94,7 @@ void main() {
         wrapWidget(
           ForceDirectedGraphWidget(
             graph: graph4,
-            onDebugTick: (_, __, ___, ____) {
+            onDebugTick: (_, _, _, _) {
               tickedAfterUpdate = true;
             },
           ),
@@ -115,7 +115,7 @@ void main() {
         wrapWidget(
           ForceDirectedGraphWidget(
             graph: makeGraph(conceptCount: 3, withEdges: true),
-            onDebugTick: (temp, _, __, ___) => temps.add(temp),
+            onDebugTick: (temp, _, _, _) => temps.add(temp),
           ),
         ),
       );
@@ -149,7 +149,7 @@ void main() {
         wrapWidget(
           ForceDirectedGraphWidget(
             graph: graph4,
-            onDebugTick: (_, pinned, __, ___) {
+            onDebugTick: (_, pinned, _, _) {
               reportedPinnedCount ??= pinned;
             },
           ),
@@ -168,7 +168,7 @@ void main() {
         wrapWidget(
           ForceDirectedGraphWidget(
             graph: makeGraph(conceptCount: 3, withEdges: true),
-            onDebugTick: (temp, _, __, settled) {
+            onDebugTick: (temp, _, _, settled) {
               ticks.add((temp, settled));
             },
           ),
@@ -187,7 +187,7 @@ void main() {
         wrapWidget(
           ForceDirectedGraphWidget(
             graph: makeGraph(conceptCount: 3),
-            onDebugTick: (_, __, total, ___) {
+            onDebugTick: (_, _, total, _) {
               reportedTotal ??= total;
             },
           ),
@@ -208,7 +208,7 @@ void main() {
         wrapWidget(
           ForceDirectedGraphWidget(
             graph: makeGraph(conceptCount: 3, withEdges: true),
-            onDebugTick: (temp, _, __, ___) {
+            onDebugTick: (temp, _, _, _) {
               firstTemp ??= temp;
             },
           ),
@@ -232,7 +232,7 @@ void main() {
             graph: makeGraph(conceptCount: 3, withEdges: true),
             layoutWidth: 1200,
             layoutHeight: 900,
-            onDebugTick: (temp, _, __, ___) {
+            onDebugTick: (temp, _, _, _) {
               firstTemp ??= temp;
             },
           ),

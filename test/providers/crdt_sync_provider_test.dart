@@ -298,7 +298,7 @@ void main() {
 
       // Pre-read knowledgeGraphProvider to register a listener
       var invalidated = false;
-      container.listen(knowledgeGraphProvider, (_, __) {
+      container.listen(knowledgeGraphProvider, (_, _) {
         invalidated = true;
       });
 
