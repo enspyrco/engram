@@ -57,7 +57,7 @@ class RelayChallengeCard extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: relay.legs.length,
                 separatorBuilder:
-                    (_, __) => const Padding(
+                    (_, _) => const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Icon(
                         Icons.arrow_forward,

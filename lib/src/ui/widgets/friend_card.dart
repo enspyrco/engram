@@ -35,7 +35,7 @@ class FriendCard extends StatelessWidget {
                       : null,
               onBackgroundImageError:
                   friend.photoUrl != null
-                      ? (_, __) {} // Silently fall back to child
+                      ? (_, _) {} // Silently fall back to child
                       : null,
               child: Text(
                 friend.displayName.isNotEmpty
