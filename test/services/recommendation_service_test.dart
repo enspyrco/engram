@@ -10,9 +10,14 @@ import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-class MockAnthropicClient extends Mock implements AnthropicClient {}
+class MockMessagesResource extends Mock implements MessagesResource {}
 
-class FakeCreateMessageRequest extends Fake implements CreateMessageRequest {}
+class MockAnthropicClient extends Fake implements AnthropicClient {
+  @override
+  final MockMessagesResource messages = MockMessagesResource();
+}
+
+class FakeMessageCreateRequest extends Fake implements MessageCreateRequest {}
 
 /// Build an Outline MockClient that returns fixed search results.
 OutlineClient _outlineClient(List<Map<String, dynamic>> searchResults) {
@@ -32,13 +37,9 @@ Message _evaluationMessage(Map<String, dynamic> input) {
     id: 'msg-test',
     role: MessageRole.assistant,
     stopReason: StopReason.toolUse,
-    content: MessageContent.blocks([
-      Block.toolUse(
-        id: 'tu-1',
-        name: 'evaluate_document_gap_fit',
-        input: input,
-      ),
-    ]),
+    content: [
+      ToolUseBlock(id: 'tu-1', name: 'evaluate_document_gap_fit', input: input),
+    ],
     model: 'claude-sonnet-4-5-20250929',
     type: 'message',
     usage: const Usage(inputTokens: 10, outputTokens: 10),
@@ -59,7 +60,7 @@ void main() {
   );
 
   setUpAll(() {
-    registerFallbackValue(FakeCreateMessageRequest());
+    registerFallbackValue(FakeMessageCreateRequest());
   });
 
   setUp(() {
@@ -79,9 +80,7 @@ void main() {
         },
       ]);
 
-      when(
-        () => mockClaude.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClaude.messages.create(any())).thenAnswer(
         (_) async => _evaluationMessage({
           'evaluations': [
             {
@@ -139,9 +138,7 @@ void main() {
         },
       ]);
 
-      when(
-        () => mockClaude.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClaude.messages.create(any())).thenAnswer(
         (_) async => _evaluationMessage({
           'evaluations': [
             {'documentId': 'new-doc', 'score': 0.7, 'reasoning': 'Good fit'},
@@ -181,9 +178,7 @@ void main() {
 
       expect(recs, isEmpty);
       // Claude should not be called when no candidates.
-      verifyNever(
-        () => mockClaude.createMessage(request: any(named: 'request')),
-      );
+      verifyNever(() => mockClaude.messages.create(any()));
     });
 
     test('filters out low-score evaluations (< 0.1)', () async {
@@ -194,9 +189,7 @@ void main() {
         },
       ]);
 
-      when(
-        () => mockClaude.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClaude.messages.create(any())).thenAnswer(
         (_) async => _evaluationMessage({
           'evaluations': [
             {
@@ -230,16 +223,12 @@ void main() {
         },
       ]);
 
-      when(
-        () => mockClaude.createMessage(request: any(named: 'request')),
-      ).thenAnswer(
+      when(() => mockClaude.messages.create(any())).thenAnswer(
         (_) async => const Message(
           id: 'msg-test',
           role: MessageRole.assistant,
           stopReason: StopReason.endTurn,
-          content: MessageContent.blocks([
-            Block.text(text: 'I cannot evaluate these documents.'),
-          ]),
+          content: [TextBlock(text: 'I cannot evaluate these documents.')],
           model: 'claude-sonnet-4-5-20250929',
           type: 'message',
           usage: Usage(inputTokens: 10, outputTokens: 10),

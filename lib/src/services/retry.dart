@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
+import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' as anthropic;
 
 import 'elevenlabs_client.dart';
 
@@ -44,9 +44,10 @@ bool _isTransient(Object e) {
   // Network errors
   if (e is SocketException || e is TimeoutException) return true;
 
-  // Anthropic API rate limit (429) or overload (529)
-  if (e is AnthropicClientException) {
-    final code = e.code;
+  // Anthropic request timeout, rate limit (429) or overload (529)
+  if (e is anthropic.TimeoutException) return true;
+  if (e is anthropic.ApiException) {
+    final code = e.statusCode;
     return code == 429 || code == 529;
   }
 

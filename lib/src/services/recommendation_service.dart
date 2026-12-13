@@ -3,6 +3,7 @@ import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
 import '../models/knowledge_gap.dart';
 import '../models/recommendation.dart';
 import '../models/relationship.dart';
+import 'anthropic_tool_call.dart';
 import 'retry.dart';
 import 'outline_client.dart';
 
@@ -23,11 +24,11 @@ the gap. Score 0.0 if the document is irrelevant.
 
 const _toolName = 'evaluate_document_gap_fit';
 
-const _evaluationTool = Tool.custom(
+final _evaluationTool = Tool(
   name: _toolName,
   description:
       'Evaluate how well a candidate document would fill a knowledge gap.',
-  inputSchema: {
+  inputSchema: InputSchema.fromJson(const {
     'type': 'object',
     'required': ['evaluations'],
     'properties': {
@@ -99,7 +100,7 @@ const _evaluationTool = Tool.custom(
         },
       },
     },
-  },
+  }),
 );
 
 /// Default model used for recommendation evaluation.
@@ -115,7 +116,7 @@ class RecommendationService {
     required String apiKey,
     AnthropicClient? anthropicClient,
     String model = defaultRecommendationModel,
-  }) : _client = anthropicClient ?? AnthropicClient(apiKey: apiKey),
+  }) : _client = anthropicClient ?? anthropicClientWithKey(apiKey),
        _model = model;
 
   /// The Outline client for searching documents.
@@ -207,29 +208,23 @@ class RecommendationService {
             : '';
 
     final response = await retryWithBackoff(
-      () => _client.createMessage(
-        request: CreateMessageRequest(
-          model: Model.modelId(_model),
+      () => _client.messages.create(
+        MessageCreateRequest(
+          model: _model,
           maxTokens: 4096,
-          system: const CreateMessageRequestSystem.text(_systemPrompt),
-          tools: [_evaluationTool],
-          toolChoice: const ToolChoice(
-            type: ToolChoiceType.tool,
-            name: _toolName,
-          ),
+          system: SystemPrompt.text(_systemPrompt),
+          tools: [ToolDefinition.custom(_evaluationTool)],
+          toolChoice: ToolChoice.tool(_toolName),
           messages: [
-            Message(
-              role: MessageRole.user,
-              content: MessageContent.text(
-                'Evaluate these documents for filling a knowledge gap.\n\n'
-                '## Gap\n'
-                'Type: ${gap.type.name}\n'
-                'Description: ${gap.description}\n\n'
-                '## Existing concepts in the graph$truncationNote\n'
-                '$conceptList\n\n'
-                '## Candidate documents\n'
-                '$candidateList',
-              ),
+            InputMessage.user(
+              'Evaluate these documents for filling a knowledge gap.\n\n'
+              '## Gap\n'
+              'Type: ${gap.type.name}\n'
+              'Description: ${gap.description}\n\n'
+              '## Existing concepts in the graph$truncationNote\n'
+              '$conceptList\n\n'
+              '## Candidate documents\n'
+              '$candidateList',
             ),
           ],
         ),
@@ -237,17 +232,7 @@ class RecommendationService {
     );
 
     // Extract tool use block.
-    final content = response.content;
-    Map<String, dynamic>? toolInput;
-
-    if (content case MessageContentBlocks(value: final blocks)) {
-      for (final block in blocks) {
-        if (block case ToolUseBlock(name: _toolName, :final input)) {
-          toolInput = input;
-          break;
-        }
-      }
-    }
+    final toolInput = toolInputNamed(response, _toolName);
 
     if (toolInput == null) {
       throw RecommendationException(

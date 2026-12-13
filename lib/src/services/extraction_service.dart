@@ -1,4 +1,4 @@
-import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
+import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' hide Rubric;
 
 import '../engine/difficulty_evaluation.dart';
 import '../models/concept.dart';
@@ -7,6 +7,7 @@ import '../models/quiz_item.dart';
 import '../models/relationship.dart';
 import '../models/rubric.dart';
 import '../models/sub_concept_suggestion.dart';
+import 'anthropic_tool_call.dart';
 import 'retry.dart';
 
 const _systemPrompt = '''
@@ -40,11 +41,11 @@ Guidelines:
 
 const _toolName = 'extract_knowledge';
 
-const _extractionTool = Tool.custom(
+final _extractionTool = Tool(
   name: _toolName,
   description:
       'Extract structured knowledge (concepts, relationships, quiz items) from a document.',
-  inputSchema: {
+  inputSchema: InputSchema.fromJson(const {
     'type': 'object',
     'required': ['concepts', 'relationships', 'quizItems'],
     'properties': {
@@ -155,7 +156,7 @@ const _extractionTool = Tool.custom(
         },
       },
     },
-  },
+  }),
 );
 
 const _splitSystemPrompt = '''
@@ -174,11 +175,11 @@ Guidelines:
 
 const _splitToolName = 'suggest_sub_concepts';
 
-const _splitTool = Tool.custom(
+final _splitTool = Tool(
   name: _splitToolName,
   description:
       'Suggest how to split a concept into smaller sub-concepts with quiz items.',
-  inputSchema: {
+  inputSchema: InputSchema.fromJson(const {
     'type': 'object',
     'required': ['subConcepts'],
     'properties': {
@@ -242,7 +243,7 @@ const _splitTool = Tool.custom(
         },
       },
     },
-  },
+  }),
 );
 
 /// Default model used for extraction and sub-concept splitting.
@@ -253,7 +254,7 @@ class ExtractionService {
     required String apiKey,
     AnthropicClient? client,
     String model = defaultExtractionModel,
-  }) : _client = client ?? AnthropicClient(apiKey: apiKey),
+  }) : _client = client ?? anthropicClientWithKey(apiKey),
        _model = model;
 
   final AnthropicClient _client;
@@ -275,25 +276,19 @@ class ExtractionService {
     final calibrationNote = _buildCalibrationNote(predictionAccuracy);
 
     final response = await retryWithBackoff(
-      () => _client.createMessage(
-        request: CreateMessageRequest(
-          model: Model.modelId(_model),
+      () => _client.messages.create(
+        MessageCreateRequest(
+          model: _model,
           maxTokens: 16384,
-          system: const CreateMessageRequestSystem.text(_systemPrompt),
-          tools: [_extractionTool],
-          toolChoice: const ToolChoice(
-            type: ToolChoiceType.tool,
-            name: _toolName,
-          ),
+          system: SystemPrompt.text(_systemPrompt),
+          tools: [ToolDefinition.custom(_extractionTool)],
+          toolChoice: ToolChoice.tool(_toolName),
           messages: [
-            Message(
-              role: MessageRole.user,
-              content: MessageContent.text(
-                'Extract knowledge from this document.'
-                '$existingIdsNote$calibrationNote\n\n'
-                '# $documentTitle\n\n'
-                '$documentContent',
-              ),
+            InputMessage.user(
+              'Extract knowledge from this document.'
+              '$existingIdsNote$calibrationNote\n\n'
+              '# $documentTitle\n\n'
+              '$documentContent',
             ),
           ],
         ),
@@ -301,17 +296,7 @@ class ExtractionService {
     );
 
     // Find the tool use block
-    final content = response.content;
-    Map<String, dynamic>? toolInput;
-
-    if (content case MessageContentBlocks(value: final blocks)) {
-      for (final block in blocks) {
-        if (block case ToolUseBlock(name: _toolName, :final input)) {
-          toolInput = input;
-          break;
-        }
-      }
-    }
+    final toolInput = toolInputNamed(response, _toolName);
 
     if (toolInput == null) {
       throw ExtractionException(
@@ -336,27 +321,21 @@ class ExtractionService {
     required String sourceDocumentId,
   }) async {
     final response = await retryWithBackoff(
-      () => _client.createMessage(
-        request: CreateMessageRequest(
-          model: Model.modelId(_model),
+      () => _client.messages.create(
+        MessageCreateRequest(
+          model: _model,
           maxTokens: 4096,
-          system: const CreateMessageRequestSystem.text(_splitSystemPrompt),
-          tools: [_splitTool],
-          toolChoice: const ToolChoice(
-            type: ToolChoiceType.tool,
-            name: _splitToolName,
-          ),
+          system: SystemPrompt.text(_splitSystemPrompt),
+          tools: [ToolDefinition.custom(_splitTool)],
+          toolChoice: ToolChoice.tool(_splitToolName),
           messages: [
-            Message(
-              role: MessageRole.user,
-              content: MessageContent.text(
-                'Split this concept into sub-concepts.\n\n'
-                'Concept ID: $parentConceptId\n'
-                'Concept name: $parentName\n'
-                'Description: $parentDescription\n\n'
-                'Quiz question: $quizQuestion\n'
-                'Quiz answer: $quizAnswer',
-              ),
+            InputMessage.user(
+              'Split this concept into sub-concepts.\n\n'
+              'Concept ID: $parentConceptId\n'
+              'Concept name: $parentName\n'
+              'Description: $parentDescription\n\n'
+              'Quiz question: $quizQuestion\n'
+              'Quiz answer: $quizAnswer',
             ),
           ],
         ),
@@ -364,17 +343,7 @@ class ExtractionService {
     );
 
     // Find the tool use block
-    final content = response.content;
-    Map<String, dynamic>? toolInput;
-
-    if (content case MessageContentBlocks(value: final blocks)) {
-      for (final block in blocks) {
-        if (block case ToolUseBlock(name: _splitToolName, :final input)) {
-          toolInput = input;
-          break;
-        }
-      }
-    }
+    final toolInput = toolInputNamed(response, _splitToolName);
 
     if (toolInput == null) {
       throw ExtractionException(

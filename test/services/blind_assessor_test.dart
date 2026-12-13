@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
+import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' hide Rubric;
 import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/assessment.dart';
 import 'package:engram/src/models/rubric.dart';
@@ -9,25 +9,30 @@ import 'package:engram/src/services/blind_assessor.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-class MockAnthropicClient extends Mock implements AnthropicClient {}
+class MockMessagesResource extends Mock implements MessagesResource {}
 
-class FakeCreateMessageRequest extends Fake implements CreateMessageRequest {}
+class MockAnthropicClient extends Fake implements AnthropicClient {
+  @override
+  final MockMessagesResource messages = MockMessagesResource();
+}
+
+class FakeMessageCreateRequest extends Fake implements MessageCreateRequest {}
 
 Message _reply(
-  List<Block> blocks, {
+  List<ContentBlock> blocks, {
   StopReason stopReason = StopReason.toolUse,
 }) => Message(
   id: 'msg-test',
   role: MessageRole.assistant,
   stopReason: stopReason,
-  content: MessageContent.blocks(blocks),
+  content: blocks,
   model: GraderModel.opus55.id,
   type: 'message',
   usage: const Usage(inputTokens: 10, outputTokens: 10),
 );
 
 Message _grading(Map<String, dynamic> input) =>
-    _reply([Block.toolUse(id: 'tu-1', name: 'grade_answer', input: input)]);
+    _reply([ToolUseBlock(id: 'tu-1', name: 'grade_answer', input: input)]);
 
 Map<String, dynamic> _cite(int start, List<String> tokens) => {
   'start': start,
@@ -61,7 +66,7 @@ void main() {
   late MockAnthropicClient client;
   late BlindAssessor assessor;
 
-  setUpAll(() => registerFallbackValue(FakeCreateMessageRequest()));
+  setUpAll(() => registerFallbackValue(FakeMessageCreateRequest()));
 
   setUp(() {
     client = MockAnthropicClient();
@@ -69,9 +74,7 @@ void main() {
   });
 
   void replyWith(Message message) {
-    when(
-      () => client.createMessage(request: any(named: 'request')),
-    ).thenAnswer((_) async => message);
+    when(() => client.messages.create(any())).thenAnswer((_) async => message);
   }
 
   Future<AssessmentOutcome> assess([String production = _production]) =>
@@ -296,7 +299,7 @@ void main() {
   test('a reply without the tool call fails closed and names why', () async {
     replyWith(
       _reply([
-        const Block.text(text: 'Looks good to me!'),
+        const TextBlock(text: 'Looks good to me!'),
       ], stopReason: StopReason.endTurn),
     );
     final failed = failureOf(await assess());
@@ -306,14 +309,14 @@ void main() {
 
   test('a network failure fails closed instead of throwing', () async {
     when(
-      () => client.createMessage(request: any(named: 'request')),
+      () => client.messages.create(any()),
     ).thenThrow(const SocketException('connection refused'));
     expect(failureOf(await assess()).failure, GradingFailure.requestFailed);
   });
 
   test('any other exception fails closed instead of throwing', () async {
     when(
-      () => client.createMessage(request: any(named: 'request')),
+      () => client.messages.create(any()),
     ).thenThrow(const FormatException('unexpected body'));
     expect(failureOf(await assess()).failure, GradingFailure.requestFailed);
   });
@@ -322,7 +325,7 @@ void main() {
     final outcome = await assess('  \n ');
     expect(outcome, isA<Unanswered>());
     expect(outcome.scheduledRating, FsrsRating.again);
-    verifyNever(() => client.createMessage(request: any(named: 'request')));
+    verifyNever(() => client.messages.create(any()));
   });
 
   test('the grader gets the answer unchanged and its tokens', () async {
@@ -337,12 +340,10 @@ void main() {
     await assess(injection);
 
     final request =
-        verify(
-              () => client.createMessage(request: captureAny(named: 'request')),
-            ).captured.single
-            as CreateMessageRequest; // cast-ok: mocktail captures as dynamic
+        verify(() => client.messages.create(captureAny())).captured.single
+            as MessageCreateRequest; // cast-ok: mocktail captures as dynamic
     final text = switch (request.messages.single.content) {
-      MessageContentText(:final value) => value,
+      TextMessageContent(text: final value) => value,
       _ => fail('expected text content'),
     };
     final payload =
@@ -364,6 +365,6 @@ void main() {
       'criterion',
       'met.',
     ]);
-    expect(request.toolChoice?.type, ToolChoiceType.auto);
+    expect(request.toolChoice, isA<ToolChoiceAuto>());
   });
 }

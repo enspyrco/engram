@@ -1,6 +1,7 @@
 import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
 import 'package:meta/meta.dart';
 
+import 'anthropic_tool_call.dart';
 import 'retry.dart';
 
 /// Summary of a concept for the narration prompt.
@@ -43,14 +44,13 @@ Rules:
 
 const _toolName = 'generate_narration';
 
-const _narrationTool = Tool.custom(
+const _narrationTool = Tool(
   name: _toolName,
   description:
       'Generate a concept-annotated narration script for knowledge graph audio.',
-  inputSchema: {
-    'type': 'object',
-    'required': ['annotated_script'],
-    'properties': {
+  inputSchema: InputSchema(
+    required: ['annotated_script'],
+    properties: {
       'annotated_script': {
         'type': 'string',
         'description':
@@ -58,7 +58,7 @@ const _narrationTool = Tool.custom(
             'around every concept mention. Plain flowing text, no headers.',
       },
     },
-  },
+  ),
 );
 
 /// Default model for narration script generation.
@@ -75,7 +75,7 @@ class NarrationService {
     required String apiKey,
     AnthropicClient? client,
     String model = defaultNarrationModel,
-  }) : _client = client ?? AnthropicClient(apiKey: apiKey),
+  }) : _client = client ?? anthropicClientWithKey(apiKey),
        _model = model;
 
   final AnthropicClient _client;
@@ -101,43 +101,25 @@ class NarrationService {
                 .join('\n');
 
     final response = await retryWithBackoff(
-      () => _client.createMessage(
-        request: CreateMessageRequest(
-          model: Model.modelId(_model),
+      () => _client.messages.create(
+        MessageCreateRequest(
+          model: _model,
           maxTokens: 4096,
-          system: const CreateMessageRequestSystem.text(_systemPrompt),
-          tools: [_narrationTool],
-          toolChoice: const ToolChoice(
-            type: ToolChoiceType.tool,
-            name: _toolName,
-          ),
+          system: SystemPrompt.text(_systemPrompt),
+          tools: [ToolDefinition.custom(_narrationTool)],
+          toolChoice: ToolChoice.tool(_toolName),
           messages: [
-            Message(
-              role: MessageRole.user,
-              content: MessageContent.text(
-                'Generate a narration script for these concepts:\n\n'
-                'Concepts:\n$conceptList\n\n'
-                'Relationships:\n$relationshipList',
-              ),
+            InputMessage.user(
+              'Generate a narration script for these concepts:\n\n'
+              'Concepts:\n$conceptList\n\n'
+              'Relationships:\n$relationshipList',
             ),
           ],
         ),
       ),
     );
 
-    // Extract the tool use block.
-    final content = response.content;
-    Map<String, dynamic>? toolInput;
-
-    if (content case MessageContentBlocks(value: final blocks)) {
-      for (final block in blocks) {
-        if (block case ToolUseBlock(name: _toolName, :final input)) {
-          toolInput = input;
-          break;
-        }
-      }
-    }
-
+    final toolInput = toolInputNamed(response, _toolName);
     if (toolInput == null) {
       throw NarrationException(
         'Claude did not return a tool use block for $_toolName',
