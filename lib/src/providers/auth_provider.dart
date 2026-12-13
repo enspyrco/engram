@@ -22,10 +22,11 @@ final authStateProvider = StreamProvider<User?>((ref) {
   return ref.watch(firebaseAuthProvider).authStateChanges();
 });
 
-/// Provides the [GoogleSignIn] instance. Override in tests with a mock
-/// to avoid platform channel errors and verify sign-in behavior.
-final googleSignInProvider = Provider<GoogleSignIn>((ref) {
-  return GoogleSignIn(scopes: ['email', 'profile']);
+/// Provides the [GoogleSignIn] singleton, initialized once. Override in
+/// tests with a mock to avoid platform channel errors.
+final googleSignInProvider = FutureProvider<GoogleSignIn>((ref) async {
+  await GoogleSignIn.instance.initialize();
+  return GoogleSignIn.instance;
 });
 
 /// The [FirebaseAuthException.code]s that mean the user dismissed the
@@ -46,18 +47,16 @@ enum PopupDismissal {
 ///
 /// Google always provides displayName, email, and photoUrl on every sign-in.
 ///
-/// **Platform split:** on web, [GoogleSignIn.signIn] is deprecated and
-/// cannot reliably return an ID token (google_sign_in_web v0.12 uses GIS,
-/// which only hands back access tokens via the popup flow). The previous
-/// path completed Google's popup but Firebase never received a credential,
-/// leaving the app on a white screen. On web we go directly through
-/// [FirebaseAuth.signInWithPopup], which speaks GIS and mints the Firebase
-/// credential server-side. Native platforms keep the original flow because
-/// `signInWithPopup` is web-only.
+/// **Platform split:** on web, google_sign_in has no programmatic
+/// `authenticate` (it only renders Google's own button), so web goes through
+/// [FirebaseAuth.signInWithPopup], which mints the Firebase credential
+/// server-side. Native platforms authenticate with google_sign_in and hand
+/// its ID token to Firebase. [readyGoogleSignIn] is only called on native,
+/// so web never initializes google_sign_in.
 Future<User?> signInWithGoogle(
   FirebaseAuth auth, {
   required FirebaseFirestore firestore,
-  required GoogleSignIn googleSignIn,
+  required Future<GoogleSignIn> Function() readyGoogleSignIn,
 }) async {
   if (kIsWeb) {
     final provider =
@@ -84,13 +83,19 @@ Future<User?> signInWithGoogle(
     return user;
   }
 
-  final googleUser = await googleSignIn.signIn();
-  if (googleUser == null) return null; // User cancelled
+  final googleSignIn = await readyGoogleSignIn();
+  final GoogleSignInAccount googleUser;
+  try {
+    googleUser = await googleSignIn.authenticate(
+      scopeHint: const ['email', 'profile'],
+    );
+  } on GoogleSignInException catch (e) {
+    if (e.code == GoogleSignInExceptionCode.canceled) return null;
+    rethrow;
+  }
 
-  final googleAuth = await googleUser.authentication;
   final credential = GoogleAuthProvider.credential(
-    accessToken: googleAuth.accessToken,
-    idToken: googleAuth.idToken,
+    idToken: googleUser.authentication.idToken,
   );
   final userCredential = await auth.signInWithCredential(credential);
   final user = userCredential.user;
