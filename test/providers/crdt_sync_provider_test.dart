@@ -270,7 +270,6 @@ void main() {
       // Create a container with a transport that will throw
       final badContainer = ProviderContainer(
         overrides: [
-          driftGraphRepositoryProvider.overrideWithValue(driftRepo),
           firestoreSyncTransportProvider.overrideWithValue(transport),
           nodeIdRepositoryProvider.overrideWithValue(mockNodeIdRepo),
           clockProvider.overrideWithValue(() => fixedClock),

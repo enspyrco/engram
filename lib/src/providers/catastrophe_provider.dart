@@ -211,7 +211,7 @@ class CatastropheNotifier extends Notifier<CatastropheState> {
   /// Find concept IDs that are at risk (fading, due, or locked with
   /// high out-degree dependents).
   List<String> _findAtRiskConceptIds() {
-    final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.read(knowledgeGraphProvider).value;
     if (graph == null) return [];
 
     final clusters = ref.read(clusterProvider);
@@ -237,7 +237,7 @@ class CatastropheNotifier extends Notifier<CatastropheState> {
   /// Find the best concepts to target for a repair mission.
   /// Prioritizes concepts in the weakest clusters.
   List<String> _findRepairTargets() {
-    final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.read(knowledgeGraphProvider).value;
     if (graph == null) return [];
 
     final clusters = ref.read(clusterProvider);

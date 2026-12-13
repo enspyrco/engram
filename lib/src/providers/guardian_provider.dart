@@ -14,7 +14,7 @@ import 'wiki_group_membership_provider.dart';
 /// the wiki group before any Firestore listeners start. Returns `null`
 /// until membership is confirmed.
 final teamRepositoryProvider = Provider<TeamRepository?>((ref) {
-  final wikiHash = ref.watch(wikiGroupMembershipProvider).valueOrNull;
+  final wikiHash = ref.watch(wikiGroupMembershipProvider).value;
   if (wikiHash == null) return null;
 
   return TeamRepository(
@@ -62,7 +62,7 @@ final guardianProvider = NotifierProvider<GuardianNotifier, GuardianState>(
 class GuardianNotifier extends Notifier<GuardianState> {
   @override
   GuardianState build() {
-    final user = ref.watch(authStateProvider).valueOrNull;
+    final user = ref.watch(authStateProvider).value;
     final teamRepo = ref.watch(teamRepositoryProvider);
 
     if (user == null || teamRepo == null) {
@@ -82,7 +82,7 @@ class GuardianNotifier extends Notifier<GuardianState> {
   /// Volunteer as guardian for a cluster.
   Future<void> volunteerAsGuardian(String clusterDocId) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     if (teamRepo == null || user == null) return;
 
     await teamRepo.setClusterGuardian(clusterDocId, user.uid);

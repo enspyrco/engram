@@ -276,7 +276,7 @@ void main() {
       () async {
         final container = await createContainer();
         final notifier = container.read(knowledgeGraphProvider.notifier);
-        expect(container.read(knowledgeGraphProvider).valueOrNull, isNull);
+        expect(container.read(knowledgeGraphProvider).value, isNull);
 
         final topic = Topic(
           id: 't1',

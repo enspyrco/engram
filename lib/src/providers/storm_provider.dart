@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/entropy_storm.dart';
@@ -42,7 +43,7 @@ class StormNotifier extends AsyncNotifier<EntropyStorm?> {
   /// Schedule a new entropy storm.
   Future<void> scheduleStorm(DateTime startTime) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     if (teamRepo == null || user == null) return;
 
     final end = startTime.add(const Duration(hours: 48));
@@ -61,8 +62,8 @@ class StormNotifier extends AsyncNotifier<EntropyStorm?> {
   /// Opt in to the current storm.
   Future<void> optIn() async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
-    final storm = state.valueOrNull;
+    final user = ref.read(authStateProvider).value;
+    final storm = state.value;
     if (teamRepo == null || user == null || storm == null) return;
     if (storm.status != StormStatus.scheduled) return;
 
@@ -73,8 +74,8 @@ class StormNotifier extends AsyncNotifier<EntropyStorm?> {
   /// Opt out of the current storm.
   Future<void> optOut() async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
-    final storm = state.valueOrNull;
+    final user = ref.read(authStateProvider).value;
+    final storm = state.value;
     if (teamRepo == null || user == null || storm == null) return;
     if (storm.status != StormStatus.scheduled) return;
 
@@ -140,7 +141,7 @@ class StormNotifier extends AsyncNotifier<EntropyStorm?> {
 /// Whether an entropy storm is currently active.
 final isStormActiveProvider = Provider<bool>((ref) {
   final stormAsync = ref.watch(stormProvider);
-  final storm = stormAsync.valueOrNull;
+  final storm = stormAsync.value;
   if (storm == null) return false;
   return storm.isActive;
 });

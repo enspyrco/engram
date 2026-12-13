@@ -18,12 +18,12 @@ import 'knowledge_graph_provider.dart';
 final graphStructureProvider = Provider<KnowledgeGraph?>((ref) {
   final concepts = ref.watch(
     knowledgeGraphProvider.select(
-      (AsyncValue<KnowledgeGraph> av) => av.valueOrNull?.concepts,
+      (AsyncValue<KnowledgeGraph> av) => av.value?.concepts,
     ),
   );
   final relationships = ref.watch(
     knowledgeGraphProvider.select(
-      (AsyncValue<KnowledgeGraph> av) => av.valueOrNull?.relationships,
+      (AsyncValue<KnowledgeGraph> av) => av.value?.relationships,
     ),
   );
 

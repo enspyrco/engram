@@ -112,7 +112,7 @@ class _ChallengeDialogState extends ConsumerState<ChallengeDialog> {
     setState(() => _sending = true);
 
     try {
-      final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+      final graph = ref.read(knowledgeGraphProvider).value;
       if (graph == null) return;
 
       // Find a quiz item for this concept
@@ -120,8 +120,8 @@ class _ChallengeDialogState extends ConsumerState<ChallengeDialog> {
         (q) => q.conceptId == _selectedConcept!.id,
       );
 
-      final user = ref.read(authStateProvider).valueOrNull;
-      final profile = ref.read(userProfileProvider).valueOrNull;
+      final user = ref.read(authStateProvider).value;
+      final profile = ref.read(userProfileProvider).value;
       if (user == null) return;
 
       final challenge = Challenge(

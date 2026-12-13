@@ -41,7 +41,7 @@ class RelayNotifier extends AsyncNotifier<List<RelayChallenge>> {
     required List<RelayLeg> legs,
   }) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     if (teamRepo == null || user == null) return;
 
     final now = ref.read(clockProvider)();
@@ -59,11 +59,11 @@ class RelayNotifier extends AsyncNotifier<List<RelayChallenge>> {
   /// Claim a leg in a relay challenge.
   Future<void> claimLeg(String relayId, int legIndex) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
-    final profile = ref.read(userProfileProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
+    final profile = ref.read(userProfileProvider).value;
     if (teamRepo == null || user == null) return;
 
-    final relays = state.valueOrNull ?? [];
+    final relays = state.value ?? [];
     final relay = relays.where((r) => r.id == relayId).firstOrNull;
     if (relay == null) return;
 
@@ -89,10 +89,10 @@ class RelayNotifier extends AsyncNotifier<List<RelayChallenge>> {
   /// Complete a leg in a relay challenge. Awards glory points.
   Future<void> completeLeg(String relayId, int legIndex) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     if (teamRepo == null || user == null) return;
 
-    final relays = state.valueOrNull ?? [];
+    final relays = state.value ?? [];
     final relay = relays.where((r) => r.id == relayId).firstOrNull;
     if (relay == null) return;
 
@@ -143,7 +143,7 @@ class RelayNotifier extends AsyncNotifier<List<RelayChallenge>> {
 
   void _sendStallNudge(RelayChallenge relay, int legIndex, DateTime now) {
     final leg = relay.legs[legIndex];
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     final teamRepo = ref.read(teamRepositoryProvider);
     if (user == null || teamRepo == null) return;
 

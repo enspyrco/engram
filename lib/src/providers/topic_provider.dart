@@ -1,5 +1,6 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../models/knowledge_graph.dart';
 import '../models/topic.dart';
@@ -7,7 +8,7 @@ import 'knowledge_graph_provider.dart';
 
 /// All topics from the knowledge graph, sorted by name.
 final availableTopicsProvider = Provider<IList<Topic>>((ref) {
-  final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+  final graph = ref.watch(knowledgeGraphProvider).value;
   if (graph == null) return const IListConst([]);
   return graph.topics.sort((a, b) => a.name.compareTo(b.name));
 });
@@ -20,7 +21,7 @@ final topicFilteredGraphProvider = Provider.family<KnowledgeGraph?, String>((
   ref,
   topicId,
 ) {
-  final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+  final graph = ref.watch(knowledgeGraphProvider).value;
   if (graph == null) return null;
 
   final topic = graph.topics.where((t) => t.id == topicId).firstOrNull;

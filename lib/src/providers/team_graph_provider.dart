@@ -10,7 +10,7 @@ import 'friends_provider.dart';
 /// Each friend with a non-empty [DetailedMasterySnapshot] becomes a team node
 /// positioned on the graph near the concepts they've mastered.
 final teamGraphProvider = Provider<List<TeamNode>>((ref) {
-  final friends = ref.watch(friendsProvider).valueOrNull ?? [];
+  final friends = ref.watch(friendsProvider).value ?? [];
   final snapshots = ref.watch(teamSnapshotsProvider);
 
   final nodes = <TeamNode>[];

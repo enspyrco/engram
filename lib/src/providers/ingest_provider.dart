@@ -41,8 +41,7 @@ class IngestNotifier extends Notifier<IngestState> {
       // New topic creation will be limited (no document list), but users
       // can still browse and re-ingest existing topics.
       final hasTopics =
-          ref.read(knowledgeGraphProvider).valueOrNull?.topics.isNotEmpty ??
-          false;
+          ref.read(knowledgeGraphProvider).value?.topics.isNotEmpty ?? false;
       if (hasTopics) {
         state = state.copyWith(
           phase: IngestPhase.topicSelection,
@@ -98,7 +97,7 @@ class IngestNotifier extends Notifier<IngestState> {
     state = state.copyWith(statusMessage: 'Loading documents...');
     try {
       final client = ref.read(outlineClientProvider);
-      final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+      final graph = ref.read(knowledgeGraphProvider).value;
 
       final allDocs = <IngestDocument>[];
       for (final collection in state.collections) {
@@ -400,7 +399,7 @@ class IngestNotifier extends Notifier<IngestState> {
           );
         }
 
-        graph = ref.read(knowledgeGraphProvider).valueOrNull ?? graph;
+        graph = ref.read(knowledgeGraphProvider).value ?? graph;
         extracted++;
         state = state.copyWith(
           processedDocuments: extracted + skipped,
@@ -413,7 +412,7 @@ class IngestNotifier extends Notifier<IngestState> {
       final finishedTopic =
           ref
               .read(knowledgeGraphProvider)
-              .valueOrNull
+              .value
               ?.topics
               .where((t) => t.id == topic.id)
               .firstOrNull ??
@@ -628,7 +627,7 @@ class IngestNotifier extends Notifier<IngestState> {
           );
         }
 
-        graph = ref.read(knowledgeGraphProvider).valueOrNull ?? graph;
+        graph = ref.read(knowledgeGraphProvider).value ?? graph;
         extracted++;
         state = state.copyWith(
           processedDocuments: extracted + skipped,

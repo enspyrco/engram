@@ -82,7 +82,7 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
   }
 
   Future<void> updateQuizItem(QuizItem updated) async {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return;
 
     final newGraph = current.withUpdatedQuizItem(updated);
@@ -245,7 +245,7 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
     required String collectionId,
     required String collectionName,
   }) {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return;
 
     final newGraph = current.withDocumentCollectionInfo(
@@ -275,7 +275,7 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
   /// the caller edited [topic] from (null for a new topic); only the
   /// document links that differ between the two are written.
   void upsertTopic(Topic topic, {required Topic? previous}) {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current != null) state = AsyncData(current.withTopic(topic));
 
     // Storage is written whether or not the graph has loaded into memory.
@@ -289,7 +289,7 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
   /// column.
   void markTopicIngested(String topicId) {
     final now = ref.read(clockProvider)();
-    final current = state.valueOrNull;
+    final current = state.value;
     final topic = current?.topics.where((t) => t.id == topicId).firstOrNull;
     if (current != null && topic != null) {
       state = AsyncData(current.withTopic(topic.withLastIngestedAt(now)));

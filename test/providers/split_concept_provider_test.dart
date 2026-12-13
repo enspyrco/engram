@@ -120,7 +120,7 @@ void main() {
             ],
           );
 
-      final graph = container.read(knowledgeGraphProvider).valueOrNull;
+      final graph = container.read(knowledgeGraphProvider).value;
       expect(graph, isNotNull);
       expect(graph!.concepts.length, 3); // parent + 2 children
       expect(graph.relationships.length, 2);

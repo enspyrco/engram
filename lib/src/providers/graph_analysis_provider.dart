@@ -5,7 +5,7 @@ import 'knowledge_graph_provider.dart';
 
 final graphAnalysisProvider = Provider<GraphAnalyzer?>((ref) {
   final graphAsync = ref.watch(knowledgeGraphProvider);
-  final graph = graphAsync.valueOrNull;
+  final graph = graphAsync.value;
   if (graph == null || graph.concepts.isEmpty) return null;
   return GraphAnalyzer(graph);
 });

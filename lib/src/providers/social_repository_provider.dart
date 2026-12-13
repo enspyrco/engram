@@ -5,7 +5,7 @@ import 'auth_provider.dart';
 
 /// Provides the [SocialRepository] for the current user.
 final socialRepositoryProvider = Provider<SocialRepository?>((ref) {
-  final user = ref.watch(authStateProvider).valueOrNull;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return null;
 
   return SocialRepository(

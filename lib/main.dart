@@ -43,6 +43,9 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      // A failed provider stays failed until refreshed; no automatic retry,
+      // so a failing paid API call is never repeated on its own.
+      retry: (_, _) => null,
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         engramDatabaseProvider.overrideWithValue(db),

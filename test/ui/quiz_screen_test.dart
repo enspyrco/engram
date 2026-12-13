@@ -310,7 +310,7 @@ class _PreloadedGraphNotifier extends KnowledgeGraphNotifier {
 
   @override
   Future<void> updateQuizItem(QuizItem updated) async {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return;
     state = AsyncData(current.withUpdatedQuizItem(updated));
   }

@@ -34,7 +34,7 @@ const hubDependentThreshold = 3;
 /// - Standard concept: [standardRetention]
 /// - Leaf concept (0 dependents): [leafRetention]
 final desiredRetentionProvider = Provider<Map<String, double>>((ref) {
-  final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+  final graph = ref.watch(knowledgeGraphProvider).value;
   if (graph == null || graph.concepts.isEmpty) return const {};
 
   final analyzer = ref.watch(graphAnalysisProvider);

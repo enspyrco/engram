@@ -23,7 +23,7 @@ class SyncNotifier extends Notifier<SyncStatus> {
     final config = ref.read(settingsProvider);
     if (!config.isOutlineConfigured) return;
 
-    final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.read(knowledgeGraphProvider).value;
     if (graph == null) return;
 
     state = state.copyWith(phase: SyncPhase.checking);
@@ -124,7 +124,7 @@ class SyncNotifier extends Notifier<SyncStatus> {
       for (final collectionId in state.staleCollectionIds) {
         final documents = await client.listDocuments(collectionId);
 
-        final initialGraph = ref.read(knowledgeGraphProvider).valueOrNull;
+        final initialGraph = ref.read(knowledgeGraphProvider).value;
         if (initialGraph == null) return;
 
         var graph = initialGraph;
@@ -162,7 +162,7 @@ class SyncNotifier extends Notifier<SyncStatus> {
             documentText: content,
           );
 
-          graph = ref.read(knowledgeGraphProvider).valueOrNull ?? graph;
+          graph = ref.read(knowledgeGraphProvider).value ?? graph;
         }
       }
 

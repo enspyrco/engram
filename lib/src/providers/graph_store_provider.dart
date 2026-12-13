@@ -41,7 +41,7 @@ final graphRepositoryProvider = Provider<GraphRepository>((ref) {
 /// short-circuits after the first attempt (even if it fails).
 Future<void> seedFromFirestoreIfNeeded(Ref ref) async {
   // Only seed for authenticated users who might have Firestore data.
-  final user = ref.read(authStateProvider).valueOrNull;
+  final user = ref.read(authStateProvider).value;
   if (user == null) return;
 
   final driftRepo = ref.read(driftGraphRepositoryProvider);

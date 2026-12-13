@@ -12,7 +12,7 @@ import 'knowledge_graph_provider.dart';
 /// belongs to that collection, plus relationships where both endpoints are in
 /// the subgraph, and quiz items for the remaining concepts.
 final filteredGraphProvider = Provider<KnowledgeGraph?>((ref) {
-  final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+  final graph = ref.watch(knowledgeGraphProvider).value;
   if (graph == null) return null;
 
   final collectionId = ref.watch(selectedCollectionIdProvider);

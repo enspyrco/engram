@@ -27,7 +27,7 @@ class QuizScreen extends ConsumerWidget {
     final session = ref.watch(quizSessionProvider);
     final hasItems = ref.watch(
       knowledgeGraphProvider.select(
-        (av) => av.valueOrNull?.quizItems.isNotEmpty ?? false,
+        (av) => av.value?.quizItems.isNotEmpty ?? false,
       ),
     );
 
@@ -305,7 +305,7 @@ class _RevealedView extends ConsumerWidget {
 
   void _showSplitSheet(BuildContext context, WidgetRef ref, QuizItem item) {
     // Look up the concept for this quiz item
-    final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.read(knowledgeGraphProvider).value;
     if (graph == null) return;
 
     final concept =

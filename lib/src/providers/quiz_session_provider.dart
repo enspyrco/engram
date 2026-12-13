@@ -31,7 +31,7 @@ class QuizSessionNotifier extends Notifier<QuizSessionState> {
     String? collectionId,
     String? topicId,
   }) {
-    final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.read(knowledgeGraphProvider).value;
     if (graph == null) return;
 
     final repo = ref.read(settingsRepositoryProvider);
@@ -163,7 +163,7 @@ class QuizSessionNotifier extends Notifier<QuizSessionState> {
           .read(catastropheProvider.notifier)
           .recordMissionReview(item.conceptId);
       final teamRepo = ref.read(teamRepositoryProvider);
-      final uid = ref.read(authStateProvider).valueOrNull?.uid;
+      final uid = ref.read(authStateProvider).value?.uid;
       if (teamRepo != null && uid != null) {
         unawaited(teamRepo.addGloryPoints(uid, missionPoints: 1));
       }
@@ -193,10 +193,10 @@ class QuizSessionNotifier extends Notifier<QuizSessionState> {
   /// Early-exits in O(1) when the concept isn't in any active relay,
   /// which is the common case for 95%+ of quiz answers.
   void _checkRelayLegCompletion(String conceptId, QuizItem updatedItem) {
-    final uid = ref.read(authStateProvider).valueOrNull?.uid;
+    final uid = ref.read(authStateProvider).value?.uid;
     if (uid == null) return;
 
-    final relays = ref.read(relayProvider).valueOrNull ?? [];
+    final relays = ref.read(relayProvider).value ?? [];
     if (relays.isEmpty) return;
 
     // O(1) check: is this concept even in an active relay leg?
@@ -205,7 +205,7 @@ class QuizSessionNotifier extends Notifier<QuizSessionState> {
     );
     if (!hasMatch) return;
 
-    final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.read(knowledgeGraphProvider).value;
     if (graph == null) return;
 
     for (final relay in relays) {
