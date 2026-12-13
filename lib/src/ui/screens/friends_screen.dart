@@ -93,8 +93,8 @@ class _FriendsTab extends ConsumerWidget {
             context,
             ref,
             friends: friends,
-            challenges: challengesAsync.valueOrNull ?? [],
-            nudges: nudgesAsync.valueOrNull ?? [],
+            challenges: challengesAsync.value ?? [],
+            nudges: nudgesAsync.value ?? [],
           ),
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error: $e')),
@@ -219,8 +219,8 @@ class _FriendsTab extends ConsumerWidget {
               ),
               FilledButton(
                 onPressed: () async {
-                  final user = ref.read(authStateProvider).valueOrNull;
-                  final profile = ref.read(userProfileProvider).valueOrNull;
+                  final user = ref.read(authStateProvider).value;
+                  final profile = ref.read(userProfileProvider).value;
                   if (user == null) return;
 
                   final nudge = Nudge(
@@ -259,7 +259,7 @@ class _TeamTab extends ConsumerWidget {
     final catastropheState = ref.watch(catastropheProvider);
     final relaysAsync = ref.watch(relayProvider);
     final stormAsync = ref.watch(stormProvider);
-    final currentUid = ref.watch(authStateProvider).valueOrNull?.uid;
+    final currentUid = ref.watch(authStateProvider).value?.uid;
 
     return ListView(
       padding: const EdgeInsets.all(16),

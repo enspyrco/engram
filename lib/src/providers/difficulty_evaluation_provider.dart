@@ -10,7 +10,7 @@ import 'knowledge_graph_provider.dart';
 final difficultyEvaluationProvider = Provider<DifficultyEvaluationResult>((
   ref,
 ) {
-  final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+  final graph = ref.watch(knowledgeGraphProvider).value;
   if (graph == null) return DifficultyEvaluationResult.empty();
   return evaluatePredictions(graph.quizItems.toList());
 });

@@ -39,7 +39,7 @@ class TeamGoalsNotifier extends AsyncNotifier<List<TeamGoal>> {
     required DateTime deadline,
   }) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     if (teamRepo == null || user == null) return;
 
     final now = ref.read(clockProvider)();
@@ -61,13 +61,13 @@ class TeamGoalsNotifier extends AsyncNotifier<List<TeamGoal>> {
   /// Record a contribution toward a goal.
   Future<void> recordContribution(String goalId, double amount) async {
     final teamRepo = ref.read(teamRepositoryProvider);
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).value;
     if (teamRepo == null || user == null) return;
 
     await teamRepo.updateGoalContribution(goalId, user.uid, amount);
 
     // Check if goal is now complete
-    final goals = state.valueOrNull ?? [];
+    final goals = state.value ?? [];
     final goal = goals.where((g) => g.id == goalId).firstOrNull;
     if (goal != null) {
       final updatedProgress = goal.totalProgress + amount;

@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import 'knowledge_graph_provider.dart';
 
 /// Distinct collections derived from document metadata in the knowledge graph.
 final availableCollectionsProvider = Provider<List<({String id, String name})>>(
   (ref) {
-    final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.watch(knowledgeGraphProvider).value;
     if (graph == null) return const [];
 
     final seen = <String>{};

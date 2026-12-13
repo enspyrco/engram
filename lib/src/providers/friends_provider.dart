@@ -20,14 +20,14 @@ class FriendsNotifier extends AsyncNotifier<List<Friend>> {
     if (socialRepo == null) return [];
 
     // Wait for wiki group membership to be established
-    final wikiHash = ref.watch(wikiGroupMembershipProvider).valueOrNull;
+    final wikiHash = ref.watch(wikiGroupMembershipProvider).value;
     if (wikiHash == null) return [];
 
     // Watch wiki group members and sync new ones to friends list
     final membersSubscription = socialRepo
         .watchWikiGroupMembers(wikiHash)
         .listen((members) async {
-          final currentFriends = state.valueOrNull ?? [];
+          final currentFriends = state.value ?? [];
           final currentUids = currentFriends.map((f) => f.uid).toSet();
           // Only write friends we haven't already added
           for (final member in members) {

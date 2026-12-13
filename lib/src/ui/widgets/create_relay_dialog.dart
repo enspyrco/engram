@@ -29,7 +29,7 @@ class _CreateRelayDialogState extends ConsumerState<CreateRelayDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final graph = ref.watch(knowledgeGraphProvider).valueOrNull;
+    final graph = ref.watch(knowledgeGraphProvider).value;
     final concepts = graph?.concepts.toList() ?? <Concept>[];
 
     return AlertDialog(

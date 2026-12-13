@@ -7,7 +7,7 @@ import 'auth_provider.dart';
 /// Provides the [UserProfileRepository] for the current signed-in user.
 /// Returns null if no user is signed in.
 final userProfileRepositoryProvider = Provider<UserProfileRepository?>((ref) {
-  final user = ref.watch(authStateProvider).valueOrNull;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return null;
 
   return UserProfileRepository(

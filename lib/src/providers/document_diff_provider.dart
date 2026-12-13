@@ -59,7 +59,7 @@ class DocumentDiffNotifier extends Notifier<DocumentDiffState> {
 
     try {
       // Look up stored ingested text from the knowledge graph.
-      final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+      final graph = ref.read(knowledgeGraphProvider).value;
       final meta =
           graph?.documentMetadata
               .where((m) => m.documentId == documentId)

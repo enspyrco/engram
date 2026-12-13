@@ -33,7 +33,7 @@ String hashWikiUrl(String url) {
 /// which watches this provider for the wiki hash. Since `joinWikiGroup` is
 /// idempotent, calling it on every provider rebuild is safe.
 final wikiGroupMembershipProvider = FutureProvider<String?>((ref) async {
-  final user = ref.watch(authStateProvider).valueOrNull;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return null;
 
   final repo = ref.watch(settingsRepositoryProvider);
@@ -45,7 +45,7 @@ final wikiGroupMembershipProvider = FutureProvider<String?>((ref) async {
   final socialRepo = ref.watch(socialRepositoryProvider);
   if (socialRepo == null) return null;
 
-  final profile = ref.watch(userProfileProvider).valueOrNull;
+  final profile = ref.watch(userProfileProvider).value;
   if (profile == null) return null;
 
   final wikiHash = hashWikiUrl(config.outlineApiUrl);

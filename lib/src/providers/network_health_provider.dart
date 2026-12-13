@@ -12,7 +12,7 @@ import 'knowledge_graph_provider.dart';
 /// persistence and event generation.
 final networkHealthProvider = Provider<NetworkHealth>((ref) {
   final graphAsync = ref.watch(knowledgeGraphProvider);
-  final graph = graphAsync.valueOrNull;
+  final graph = graphAsync.value;
   if (graph == null || graph.concepts.isEmpty) {
     return const NetworkHealth(score: 1.0, tier: HealthTier.healthy);
   }

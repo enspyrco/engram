@@ -131,7 +131,9 @@ void main() {
       ]);
 
       final container = makeContainer(user: mockUser);
-      // Pre-resolve the auth stream so seedFromFirestoreIfNeeded sees the user.
+      // Keep the auth stream listened, as the app does, so it isn't paused,
+      // then wait for its value so seedFromFirestoreIfNeeded sees the user.
+      container.listen(authStateProvider, (_, _) {});
       await container.read(authStateProvider.future);
 
       final graph = await container.read(knowledgeGraphProvider.future);

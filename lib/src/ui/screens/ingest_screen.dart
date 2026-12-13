@@ -496,7 +496,7 @@ class _ProgressViewState extends ConsumerState<_ProgressView> {
 
     final state = widget.state;
     final theme = Theme.of(context);
-    final fullGraph = ref.watch(knowledgeGraphProvider).valueOrNull;
+    final fullGraph = ref.watch(knowledgeGraphProvider).value;
     final sessionIds = state.sessionConceptIds;
 
     // Filter to only show concepts extracted in this session.
@@ -611,7 +611,7 @@ class _DoneView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final fullGraph = ref.watch(knowledgeGraphProvider).valueOrNull;
+    final fullGraph = ref.watch(knowledgeGraphProvider).value;
     final sessionIds = state.sessionConceptIds;
     final topic = state.selectedTopic;
 

@@ -132,7 +132,7 @@ class RecommendationNotifier extends Notifier<RecommendationState> {
       state = state.copyWith(phase: RecommendationPhase.searching);
 
       final service = ref.read(recommendationServiceProvider);
-      final graph = ref.read(knowledgeGraphProvider).valueOrNull;
+      final graph = ref.read(knowledgeGraphProvider).value;
 
       final existingConceptNames =
           graph?.concepts.map((c) => c.name).toList() ?? [];

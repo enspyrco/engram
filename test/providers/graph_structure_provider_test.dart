@@ -110,7 +110,7 @@ void main() {
 
       // Simulate a quiz item update via setGraph + withUpdatedQuizItem
       // (same path as updateQuizItem but without needing repository I/O)
-      final fullBefore = container.read(knowledgeGraphProvider).valueOrNull!;
+      final fullBefore = container.read(knowledgeGraphProvider).value!;
       final updated = fullBefore.quizItems.first.withFsrsReview(
         difficulty: 4.5,
         stability: 10.0,
@@ -123,7 +123,7 @@ void main() {
       container.read(knowledgeGraphProvider.notifier).setGraph(newGraph);
 
       // Verify the full graph changed (quiz items updated)
-      final fullGraph = container.read(knowledgeGraphProvider).valueOrNull;
+      final fullGraph = container.read(knowledgeGraphProvider).value;
       expect(fullGraph, isNotNull);
       expect(fullGraph!.quizItems.first.fsrsState, 2);
 

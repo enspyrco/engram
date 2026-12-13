@@ -46,7 +46,7 @@ final driftGraphRepositoryProvider = Provider<DriftGraphRepository>((ref) {
 /// Returns `null` when unauthenticated — CRDT sync requires a user ID
 /// for the `users/{uid}/sync_log` path.
 final firestoreSyncTransportProvider = Provider<FirestoreSyncTransport?>((ref) {
-  final user = ref.watch(authStateProvider).valueOrNull;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return null;
 
   final firestore = ref.watch(firestoreProvider);
