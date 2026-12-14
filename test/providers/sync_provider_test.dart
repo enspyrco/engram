@@ -437,26 +437,4 @@ class _PreloadedGraphNotifier extends KnowledgeGraphNotifier {
     );
     state = AsyncData(_graph);
   }
-
-  @override
-  Future<void> staggeredIngestExtraction(
-    ExtractionResult result, {
-    required String documentId,
-    required String documentTitle,
-    required String updatedAt,
-    String? collectionId,
-    String? collectionName,
-    String? documentText,
-    Duration delay = const Duration(milliseconds: 250),
-    int batchSize = 3,
-  }) async {
-    await ingestExtraction(
-      result,
-      documentId: documentId,
-      documentTitle: documentTitle,
-      updatedAt: updatedAt,
-      collectionId: collectionId,
-      collectionName: collectionName,
-    );
-  }
 }

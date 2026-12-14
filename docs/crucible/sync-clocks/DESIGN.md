@@ -22,7 +22,7 @@ Full-graph `save` runs on every ingest and on several smaller edits:
 
 | Caller | File |
 |---|---|
-| `ingestExtraction`, `staggeredIngestExtraction` | `lib/src/providers/knowledge_graph_provider.dart` |
+| `ingestExtraction` | `lib/src/providers/knowledge_graph_provider.dart` |
 | `splitConcept`, `backfillCollectionInfo`, `upsertTopic` (and topic delete) | same |
 | topic auto-migration in `build()` | same |
 | `startIngestion`, `startTopicIngestion` (collection backfill) | `lib/src/providers/ingest_provider.dart` |
@@ -55,7 +55,7 @@ Round 1 proposed keeping `save(graph)` and skipping rows equal to the stored one
 
 | Caller | Mutation |
 |---|---|
-| `ingestExtraction`, `staggeredIngestExtraction` | `applyExtraction(document, upserted concepts/relationships/quiz items, removed ids)` |
+| `ingestExtraction` | `applyExtraction(document, upserted concepts/relationships/quiz items, removed ids)` |
 | `upsertTopic`, topic delete, topic auto-migration | `upsertTopics(topics)`, `removeTopic(id)` |
 | `splitConcept` | already additive: `saveSplitData` |
 | `backfillCollectionInfo`, collection backfill in ingest | `updateDocumentMetadata(documents)` |
