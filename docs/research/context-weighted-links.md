@@ -48,6 +48,29 @@ The cheapest strong evidence is to ask: **"what does this remind you of?"** One 
 
 "Knowing how two ideas relate is often the real understanding" (Nick) is why reviews should cover links, not only concepts.
 
+## What counts as evidence of knowledge
+
+Nick: knowledge is shown by answering questions, refined to *questions you haven't seen before, including the ones nobody asks out loud*. The three unasked kinds are noticing, doing and asking. Roughly from weakest to strongest:
+
+1. **Answering asked questions.** Often only recall ("what is a stock?").
+2. **Answering unseen transfer questions** ("a savings account and a bathtub: how are they alike?"). These can't be memorised. Story assessment slice 1 (https://github.com/enspyrco/engram/issues/194) sits here: its beat asks the learner to apply a concept in a situation the story never narrated.
+3. **Noticing.** A relation made unprompted: a mark linking a passage in a new book to a concept learned months ago. A highlight with no target is noticing before it has a name. Knowing *when* an idea applies is knowledge too, and any question gives that part away.
+4. **Doing.** Building something that uses the idea ("we know more than we can tell", Polanyi). This mostly happens outside the reader. Whether engram looks at what the learner builds is Nick's call, and a later one.
+5. **Asking.** The questions a learner puts to the tutor mark the edges of what they know, and the passage where a question is asked shows which relation they are reaching for.
+
+So the tutor is mostly an observer: it watches noticing, invites doing and welcomes asking. Its own questions should provoke noticing ("where else have you seen this?") more than check recall, since they are the weakest and cheapest evidence.
+
+### Unprompted evidence and scheduling
+
+Counting an unprompted mark as a review event is right in principle: it is a retrieval that happened in the wild. Four cautions before it touches FSRS:
+
+- **Only successes are ever seen.** Nobody records the passage where the learner *didn't* notice the concept. Unprompted marks can only push stability up, so they can't replace the scheduled check. They can only stretch it.
+- **Cued or not.** A mark made while the concept is on screen, or right after the tutor named it, is recognition, not retrieval. The event has to record what was visible when it was made.
+- **Self-selection.** Learners notice what's already strong. The concepts that most need review are the ones that never produce marks.
+- **Asking is not a lapse.** A question at the edge of a concept shows it is being extended, not forgotten. It belongs to the relation being reached for, not to the concept's FSRS state.
+
+The candidate rule: an uncued mark counts as a Good review of the concept (or of the relation, if the mark names one) at the time it was made. It never counts as Easy, and at most one counts per scheduled interval, so a burst of marks in one reading session is one review, not ten. Whether it should count for more than a passed card is an empirical question, and the human-grading data from https://github.com/enspyrco/engram/issues/206 is where to answer it.
+
 ## First experiment
 
 Take about 10 concepts that recur across Nick's library (feedback, delay, abstraction, state, …) and gather every passage where each appears. xflow's importer and its text anchors can supply the passages.
