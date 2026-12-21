@@ -1,0 +1,89 @@
+# Research: links whose strength depends on context, and teaching through the relations a learner has
+
+Status: open research project (Nick, 2026-12-21). Not a spec. It decides whether engram stores relation types at all, and what a link must record from its first build.
+
+## The question
+
+Engram's graph stores a link as a fixed fact: `A --prerequisite--> B`, with one of seven types. Two things are wrong with that.
+
+1. **A relation is useful in some contexts and not others.** "Delay causes oscillation" is the right thing to say while reading Meadows on stocks and flows, and misleading about a delay line in a circuit that is designed not to ring. There are always exceptions and clarifications. The graph should not try to map what is true. It should hold what relates to what, so that it can produce statements that are more or less useful in a given context.
+2. **The stored types mix two jobs.** Generalization and composition describe the knowledge. Prerequisite describes how one learner should walk through it: someone who knows calculus doesn't need it. Enables and analogy could be either, and relatedTo is neither. See the split below.
+
+## The analogy: how a language model does it
+
+A transformer stores no fact edges. Its weights hold tendencies (what tends to go with what), and attention works out how strongly each thing bears on each other thing fresh, for each context. "Bank" next to "river" and "bank" next to "loan" are related to different things, and nothing stores either relation; the sentence produces it.
+
+Carried over to the graph:
+
+- A **link** is a tendency plus where it came from: "these two concepts met here, in this passage".
+- Its **strength and kind in a situation** are worked out when the link is used, by a model reading the passage it came from together with the current context. They are never stored.
+- The radical version stores **no relation types at all**. The relation is produced in context: reading Meadows ch. 3, the model says "delay is what turns a balancing loop into an oscillating one"; reading a control-systems text, it says something else.
+
+## The split that still holds
+
+| | Knowledge relations | Acquisition rules |
+|---|---|---|
+| What it says | how two concepts relate, in some context | learn A before B, for this learner |
+| Open or closed | open-ended; a relation can itself be a concept | a small closed set the tutor acts on (an enum) |
+| Who owns it | the graph | the learner, or their walk through the graph |
+| Stored? | as a tendency + provenance; the kind is produced in context | worked out where possible (B is defined in terms of A, and this learner doesn't know A) |
+
+Today `RelationshipType` (`lib/src/models/relationship.dart:7`) holds both. Unlocking and topological order read stored prerequisite edges; under this split they read worked-out acquisition rules.
+
+## Teaching: start from the relations a person already has
+
+Nick: "Teaching should be about knowing the relations that a person has and using those relations to expand what is known." This is close to Ausubel (1968), "ascertain what the learner already knows and teach accordingly", but it is about relations, not facts.
+
+So the most important context for a link is **the learner's own graph**. A new concept hangs off a strong relation they already have: stock and flow through a bank balance for one person, through fluid balance for a nurse. Analogy becomes the main teaching move, and prerequisites are worked out per learner.
+
+Evidence of the relations a learner has, from weakest to strongest:
+
+1. read the passage;
+2. highlighted it;
+3. drew a link themselves (xflow);
+4. passed or failed a review **of the link**, not just of a concept;
+5. stated the relation in their own words.
+
+The cheapest strong evidence is to ask: **"what does this remind you of?"** One answer both tests what they know and maps it. The blind assessor can grade a stated relation the same way it grades a story answer (https://github.com/enspyrco/engram/issues/194): the learner's words, cited as exact spans.
+
+"Knowing how two ideas relate is often the real understanding" (Nick) is why reviews should cover links, not only concepts.
+
+## First experiment
+
+Take about 10 concepts that recur across Nick's library (feedback, delay, abstraction, state, …) and gather every passage where each appears. xflow's importer and its text anchors can supply the passages.
+
+For each of several in-context questions ("reading Meadows ch. 3: how does delay relate to oscillation?"), produce four answers:
+
+- **(a)** from engram's stored typed links;
+- **(b)** from the model alone, with no passages;
+- **(c)** from the model with the passages, ranked by how close each passage's context is to what the reader is reading now;
+- **(d)** hung off a relation Nick already has.
+
+Nick judges which is most useful, blind to which arm produced it. The result decides whether stored relation types are worth having before `link` ships.
+
+What would change the plan:
+
+- (c) clearly beats (a): stop storing types; links keep provenance only.
+- (a) is as good as (c): keep a small set of stored types as a cache, with provenance underneath.
+- (d) beats the rest: the learner's graph is the context that matters most, and the tutor should collect relations ("what does this remind you of?") before it teaches.
+
+## What can't wait: every link keeps the passage it came from
+
+Whatever the experiment finds, a link without its source can't be re-read in a new context. xflow has put this in its book note §7 (https://github.com/enspyrco/xflow/pull/40).
+
+Engram's own extracted links keep **nothing** of where they came from today. `Relationship` holds `id`, the two concept ids, `label`, `description` and `type`, and no document or passage. A `Concept` keeps one `sourceDocumentId`. Engram can add a column with a migration, so the field isn't locked out. But every link extracted before the column exists has lost its source for good: the cost is in data, and it grows with each ingest.
+
+A cheap version is close to hand: the extraction tool cites the passage behind each relationship as words copied from the document, and engram checks them the way the blind assessor checks evidence (`Span.of`, `lib/src/models/assessment.dart`), so a stored passage is always the document's own words. A citation that doesn't resolve is rejected instead of stored. One difference: the assessor finds a citation by its token position, which means sending the whole token list. For a long document that doubles the prompt, so here the copied words are found by searching the document, and a citation that matches in more than one place is rejected as ambiguous.
+
+## Hazards this project has to face
+
+- **Concept identity is a name.** A concept id is a slug the model writes from the concept's name, reusing an existing id when it judges the concept the same (`lib/src/services/extraction_service.dart:21`). The judgement is never recorded and can't be undone. Two ideas that share a name ("feedback" in control systems and in teaching) silently become one concept. Context-weighted links make this worse in one way, because more of the graph's meaning rides on short common words, and better in another, because the stored passage shows which "feedback" a link meant. The identity design is tracked separately, with the relationship-type split.
+- **Cost and latency.** Working out a relation at use means a model call per use. Caching the answer per (link, context) is the obvious mitigation; whether the cache is just stored types again is part of what the experiment answers.
+- **Judging "useful".** One judge (Nick) on ~10 concepts is a pilot, not a measure. Blind arm labels are the minimum.
+
+## Related
+
+- Story assessment, which grades answers inside a story: https://github.com/enspyrco/engram/issues/193, https://github.com/enspyrco/engram/issues/194.
+- Human grading, the validity check for the assessor: https://github.com/enspyrco/engram/issues/206.
+- Shared `link` with xflow, and the decisions recorded on https://github.com/enspyrco/engram/issues/189.
+- Interleaving, where analogy and contrast pairs become a learning rule: https://github.com/enspyrco/engram/issues/78.
