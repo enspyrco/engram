@@ -73,7 +73,20 @@ Whatever the experiment finds, a link without its source can't be re-read in a n
 
 Engram's own extracted links keep **nothing** of where they came from today. `Relationship` holds `id`, the two concept ids, `label`, `description` and `type`, and no document or passage. A `Concept` keeps one `sourceDocumentId`. Engram can add a column with a migration, so the field isn't locked out. But every link extracted before the column exists has lost its source for good: the cost is in data, and it grows with each ingest.
 
-A cheap version is close to hand: the extraction tool cites the passage behind each relationship as words copied from the document, and engram checks them the way the blind assessor checks evidence (`Span.of`, `lib/src/models/assessment.dart`), so a stored passage is always the document's own words. A citation that doesn't resolve is rejected instead of stored. One difference: the assessor finds a citation by its token position, which means sending the whole token list. For a long document that doubles the prompt, so here the copied words are found by searching the document, and a citation that matches in more than one place is rejected as ambiguous.
+### The passage shape, shared with xflow
+
+One shape for both apps, after xflow's `TextAnchor` (xflow `packages/reading_document/lib/src/text_anchor.dart`) and the W3C Web Annotation TextQuoteSelector:
+
+- **Identity:** document id, `exact`, `prefix`, `suffix` (prefix and suffix up to 32 characters each). Short quotes repeat ("feedback loop" appears dozens of times in Meadows), so a passage is identified by its quote *and* its surroundings, not by the quote alone.
+- **Position hint:** its form belongs to the document. For an xflow import it is xflow's `DocumentPoint` (block id + offset), carried unchanged. For anything else, such as an Outline page, it is a flat offset. All offsets count UTF-16 code units (Dart `String` indices), so the two apps agree on text outside the Basic Multilingual Plane, such as emoji.
+- **Placing it, shared rule:** use the hint if `exact` plus its context still sit there; otherwise the single match of prefix + exact + suffix; otherwise keep the passage, unplaced. Several matches never pick one.
+
+### How extraction fills it
+
+The extraction tool quotes the passage behind each relationship, and engram checks the quote the way the blind assessor checks evidence (`Span.of`, `lib/src/models/assessment.dart`), so a stored passage is always the document's own words. Two choices follow from that:
+
+- **Claude quotes; engram computes the rest.** The model quotes a stretch long enough to occur once in the document, typically a sentence. Engram searches for it, rejects it if it is missing or occurs more than once, and then takes `prefix` and `suffix` from the document text around the match. The model never writes context, so the stored context can't be misquoted.
+- **Found by search, not by position.** The assessor locates a citation by token position, which means sending the whole token list; for a long document that doubles the prompt.
 
 ## Hazards this project has to face
 
