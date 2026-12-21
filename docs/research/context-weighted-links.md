@@ -39,8 +39,8 @@ So the most important context for a link is **the learner's own graph**. A new c
 Evidence of the relations a learner has, from weakest to strongest:
 
 1. read the passage;
-2. highlighted it;
-3. drew a link themselves (xflow);
+2. highlighted it: in xflow a highlight is a `mark` with no target yet, a relation being formed but not yet named, so the tutor can ask "what does this connect to?";
+3. gave a mark its target (xflow): the relation now has an end, if not yet a kind;
 4. passed or failed a review **of the link**, not just of a concept;
 5. stated the relation in their own words.
 
@@ -59,7 +59,7 @@ For each of several in-context questions ("reading Meadows ch. 3: how does delay
 - **(c)** from the model with the passages, ranked by how close each passage's context is to what the reader is reading now;
 - **(d)** hung off a relation Nick already has.
 
-Nick judges which is most useful, blind to which arm produced it. The result decides whether stored relation types are worth having before `link` ships.
+Nick judges which is most useful, blind to which arm produced it. The result decides whether stored relation types are worth having before xflow's shared `mark` record ships (book note §7 and §9, https://github.com/enspyrco/xflow/pull/40).
 
 What would change the plan:
 
@@ -86,6 +86,7 @@ One shape for both apps, after xflow's `TextAnchor` (xflow `packages/reading_doc
 The extraction tool quotes the passage behind each relationship, and engram checks the quote the way the blind assessor checks evidence (`Span.of`, `lib/src/models/assessment.dart`), so a stored passage is always the document's own words. Two choices follow from that:
 
 - **Claude quotes; engram computes the rest.** The model quotes a stretch long enough to occur once in the document, typically a sentence. Engram searches for it, rejects it if it is missing or occurs more than once, and then takes `prefix` and `suffix` from the document text around the match. The model never writes context, so the stored context can't be misquoted.
+- **A relationship cites a list of passages.** A relation is often made by two separate sentences together, so extraction may quote several, each placed by the same rule, as an xflow `mark` can.
 - **Found by search, not by position.** The assessor locates a citation by token position, which means sending the whole token list; for a long document that doubles the prompt.
 
 ## Hazards this project has to face
@@ -98,5 +99,5 @@ The extraction tool quotes the passage behind each relationship, and engram chec
 
 - Story assessment, which grades answers inside a story: https://github.com/enspyrco/engram/issues/193, https://github.com/enspyrco/engram/issues/194.
 - Human grading, the validity check for the assessor: https://github.com/enspyrco/engram/issues/206.
-- Shared `link` with xflow, and the decisions recorded on https://github.com/enspyrco/engram/issues/189.
+- The shared `mark` record with xflow (a list of passages, an optional target, an optional relation concept id), and the decisions recorded on https://github.com/enspyrco/engram/issues/189.
 - Interleaving, where analogy and contrast pairs become a learning rule: https://github.com/enspyrco/engram/issues/78.
