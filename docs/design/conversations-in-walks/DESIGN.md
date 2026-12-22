@@ -58,7 +58,10 @@ Relation evidence is only logged for now. Relations become a review unit when th
 
 ## Grading
 
-- **Against the concept's rubric, with no reference answer.** The blind assessor (`lib/src/services/blind_assessor.dart`) judges the first reply against what a good answer should hold. A fixed model answer would be a card coming back through a side door. Dropping that input changes the prompt digest, which makes this a new grader version whose grades are never pooled with card-shaped ones.
+- **The rubric is written with the opening, for its context.** What a good reply should hold depends on where it is asked. For an *apply* opening at Mira's bakery, a good reply about *delay* names the lag between baking and selling. At a passage on a shower's hot tap, it names the lag between turning the tap and the hot water arriving. So no rubric is stored on the concept. The call that writes an opening also writes its rubric, from the concept, the passages it came from and the point in the walk. It writes both before the learner replies, and never sees the reply.
+- **The rubric is stored on the evidence event**, together with the opening, so every grade can be read against the rubric it was given.
+- **The grader judges the first reply against that rubric, with no reference answer.** The blind assessor (`lib/src/services/blind_assessor.dart`) is used for this. A fixed model answer would be a card coming back through a side door. Dropping that input changes the prompt digest, which makes this a new grader version.
+- **A rubric that varies can also be too easy.** The writer of a rubric could make it lenient, and grades would inflate. Human grading (https://github.com/enspyrco/engram/issues/206) therefore judges two things, which the rubric's own context makes possible to judge: does the grader agree with people on this rubric, and is this rubric a fair test of the concept at this point in the walk.
 - **The parroting check is a pure function.** A criterion whose only cited evidence (a `Span`) appears word for word in the text the learner could see counts as missed. That text is the script so far for a story beat, and the page for the margin.
 - **Grading a stated relation** (explain, connect, notice). The question is whether the relation the learner states holds up, not whether it matches the stored link. A reply that names a different sound connection is not wrong. This needs one more grader output: the relation the learner stated, cited from their words. That output is what becomes a new mark.
 
@@ -67,7 +70,7 @@ Relation evidence is only logged for now. Relations become a review unit when th
 Every opening and its first reply form one **evidence event**. Evidence events are one of the shared store's core record types, alongside concepts, passages and walks (session task 64). An event holds:
 
 - **the point in the walk:** walk id, position, and the passage for a margin point;
-- **the opening:** its kind and its text;
+- **the opening:** its kind, its text and the rubric written with it;
 - **the reply:** the text exactly as written, and the grader's receipt with its version;
 - **what it counts as:** concept review, relation evidence, noticing, or asking;
 - **cue context:** a hash of the visible text, and whether the concept had been shown since its last review;
@@ -86,7 +89,7 @@ Today xflow has highlights only: a list of anchors per document, with no id, no 
 - **A. The mechanism, with story beats (engram only).**
   - Contents: the kinds of opening, the review rule, the parroting check, the grader without a reference answer, the evidence table, and the switch.
   - The Primer narration asks before it tells.
-  - Needs card retirement (session task 63) for the concept rubric and schedule.
+  - Needs card retirement (session task 63): concepts carry the schedule, starting fresh at their first graded reply.
   - Replaces slice 1 (session task 42).
 - **B. Margin reviews: explain and connect.**
   - **In xflow:** a mark record, the agent opening a margin conversation at a passage, an "open this book at this passage" entry, and a "due today" entry point.
