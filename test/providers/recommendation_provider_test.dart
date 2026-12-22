@@ -104,6 +104,7 @@ void main() {
 
         when(
           () => mockExtraction.extract(
+            documentId: any(named: 'documentId'),
             documentTitle: any(named: 'documentTitle'),
             documentContent: any(named: 'documentContent'),
             existingConceptIds: any(named: 'existingConceptIds'),
@@ -255,6 +256,7 @@ void main() {
 
       when(
         () => mockExtraction.extract(
+          documentId: any(named: 'documentId'),
           documentTitle: any(named: 'documentTitle'),
           documentContent: any(named: 'documentContent'),
           existingConceptIds: any(named: 'existingConceptIds'),

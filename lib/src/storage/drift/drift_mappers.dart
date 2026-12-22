@@ -85,6 +85,7 @@ extension RelationshipToCompanion on Relationship {
       description:
           description != null ? Value(description) : const Value.absent(),
       type: resolvedType,
+      passages: Value(passages),
       hlc: Value(hlc),
     );
   }
@@ -103,6 +104,7 @@ extension DriftRelationshipToDomain on DriftRelationship {
       label: label,
       description: description,
       type: type,
+      passages: passages,
     );
   }
 
@@ -117,6 +119,7 @@ extension DriftRelationshipToDomain on DriftRelationship {
         description:
             description != null ? Value(description) : const Value.absent(),
         type: type,
+        passages: Value(passages),
         hlc: Value(hlc),
         isDeleted: Value(isDeleted),
       );

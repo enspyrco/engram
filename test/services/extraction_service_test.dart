@@ -67,6 +67,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Doc',
         documentContent: 'Content',
       );
@@ -156,6 +157,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
         existingConceptIds: ['existing-concept', 'other-concept'],
@@ -186,6 +188,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
       );
@@ -218,6 +221,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
         existingConceptIds: ['existing-a', 'existing-b'],
@@ -246,6 +250,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
         existingConceptIds: ['existing-concept'],
@@ -280,6 +285,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
       );
@@ -316,6 +322,7 @@ void main() {
         );
 
         final result = await service.extract(
+          documentId: 'doc-1',
           documentTitle: 'Test Doc',
           documentContent: 'Test content',
           // No existing IDs — so 'external' is unknown
@@ -363,6 +370,7 @@ void main() {
       );
 
       final result = await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
       );
@@ -396,6 +404,7 @@ void main() {
         );
 
         final result = await service.extract(
+          documentId: 'doc-1',
           documentTitle: 'Test Doc',
           documentContent: 'Test content',
         );
@@ -440,6 +449,7 @@ void main() {
         );
 
         await service.extract(
+          documentId: 'doc-1',
           documentTitle: 'Test Doc',
           documentContent: 'Test content',
           predictionAccuracy: evaluation,
@@ -474,6 +484,7 @@ void main() {
       });
 
       await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
       );
@@ -500,6 +511,7 @@ void main() {
       });
 
       await service.extract(
+        documentId: 'doc-1',
         documentTitle: 'Test Doc',
         documentContent: 'Test content',
         predictionAccuracy: DifficultyEvaluationResult.empty(),
@@ -510,5 +522,110 @@ void main() {
       final text = (message.content as TextMessageContent).text;
       expect(text, isNot(contains('Difficulty calibration')));
     });
+  });
+
+  group('ExtractionService relationship passages', () {
+    const content =
+        'Docker runs containers. Docker needs Linux to run containers. '
+        'Linux is a kernel. Linux is a kernel.';
+
+    Future<Relationship> extractWithQuotes(
+      List<Object?> quotes, {
+      void Function(int rejected)? onRejected,
+    }) async {
+      when(() => mockClient.messages.create(any())).thenAnswer(
+        (_) async => _toolUseMessage({
+          'concepts': [
+            {'id': 'docker', 'name': 'Docker', 'description': 'D'},
+            {'id': 'linux', 'name': 'Linux', 'description': 'L'},
+          ],
+          'relationships': [
+            {
+              'id': 'r1',
+              'fromConceptId': 'docker',
+              'toConceptId': 'linux',
+              'label': 'depends on',
+              'type': 'prerequisite',
+              'passages': quotes,
+            },
+          ],
+          'quizItems': [],
+        }),
+      );
+      final result = await service.extract(
+        documentId: 'doc-7',
+        documentTitle: 'Docker',
+        documentContent: content,
+      );
+      onRejected?.call(result.rejectedPassageCount);
+      return result.relationships.single;
+    }
+
+    test('a quote found once becomes a passage in that document', () async {
+      final relationship = await extractWithQuotes([
+        'Docker needs Linux to run containers.',
+      ]);
+
+      final passage = relationship.passages.single;
+      expect(passage.documentId, 'doc-7');
+      expect(passage.exact, 'Docker needs Linux to run containers.');
+      expect(passage.prefix, 'Docker runs containers. ');
+      expect(passage.start, content.indexOf('Docker needs'));
+    });
+
+    test('missing, repeated and non-string quotes are counted, not kept, '
+        'and the relationship survives', () async {
+      late int rejected;
+      final relationship = await extractWithQuotes([
+        'Docker needs Linux to run containers.',
+        'Docker needs Windows.',
+        'Linux is a kernel.',
+        7,
+      ], onRejected: (n) => rejected = n);
+
+      expect(relationship.passages, hasLength(1));
+      expect(rejected, 3);
+    });
+
+    test('a quote given twice is kept once', () async {
+      final relationship = await extractWithQuotes([
+        'Docker needs Linux to run containers.',
+        'Docker needs Linux to run containers.',
+      ]);
+
+      expect(relationship.passages, hasLength(1));
+    });
+
+    test(
+      'no passages field leaves the relationship without passages',
+      () async {
+        when(() => mockClient.messages.create(any())).thenAnswer(
+          (_) async => _toolUseMessage({
+            'concepts': [
+              {'id': 'docker', 'name': 'Docker', 'description': 'D'},
+              {'id': 'linux', 'name': 'Linux', 'description': 'L'},
+            ],
+            'relationships': [
+              {
+                'id': 'r1',
+                'fromConceptId': 'docker',
+                'toConceptId': 'linux',
+                'label': 'depends on',
+                'type': 'prerequisite',
+              },
+            ],
+            'quizItems': [],
+          }),
+        );
+        final result = await service.extract(
+          documentId: 'doc-7',
+          documentTitle: 'Docker',
+          documentContent: content,
+        );
+
+        expect(result.relationships.single.passages, isEmpty);
+        expect(result.rejectedPassageCount, 0);
+      },
+    );
   });
 }

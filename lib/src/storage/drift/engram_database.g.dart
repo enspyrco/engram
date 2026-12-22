@@ -654,6 +654,18 @@ class $DriftRelationshipsTable extends DriftRelationships
       ).withConverter<RelationshipType>(
         $DriftRelationshipsTable.$convertertype,
       );
+  @override
+  late final GeneratedColumnWithTypeConverter<IList<SourcePassage>, String>
+  passages = GeneratedColumn<String>(
+    'passages',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  ).withConverter<IList<SourcePassage>>(
+    $DriftRelationshipsTable.$converterpassages,
+  );
   static const VerificationMeta _hlcMeta = const VerificationMeta('hlc');
   @override
   late final GeneratedColumn<String> hlc = GeneratedColumn<String>(
@@ -687,6 +699,7 @@ class $DriftRelationshipsTable extends DriftRelationships
     label,
     description,
     type,
+    passages,
     hlc,
     isDeleted,
   ];
@@ -797,6 +810,12 @@ class $DriftRelationshipsTable extends DriftRelationships
           data['${effectivePrefix}type'],
         )!,
       ),
+      passages: $DriftRelationshipsTable.$converterpassages.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}passages'],
+        )!,
+      ),
       hlc:
           attachedDatabase.typeMapping.read(
             DriftSqlType.string,
@@ -817,6 +836,8 @@ class $DriftRelationshipsTable extends DriftRelationships
 
   static TypeConverter<RelationshipType, String> $convertertype =
       const RelationshipTypeConverter();
+  static TypeConverter<IList<SourcePassage>, String> $converterpassages =
+      const SourcePassageListConverter();
 }
 
 class DriftRelationship extends DataClass
@@ -827,6 +848,7 @@ class DriftRelationship extends DataClass
   final String label;
   final String? description;
   final RelationshipType type;
+  final IList<SourcePassage> passages;
   final String hlc;
   final bool isDeleted;
   const DriftRelationship({
@@ -836,6 +858,7 @@ class DriftRelationship extends DataClass
     required this.label,
     this.description,
     required this.type,
+    required this.passages,
     required this.hlc,
     required this.isDeleted,
   });
@@ -854,6 +877,11 @@ class DriftRelationship extends DataClass
         $DriftRelationshipsTable.$convertertype.toSql(type),
       );
     }
+    {
+      map['passages'] = Variable<String>(
+        $DriftRelationshipsTable.$converterpassages.toSql(passages),
+      );
+    }
     map['hlc'] = Variable<String>(hlc);
     map['is_deleted'] = Variable<bool>(isDeleted);
     return map;
@@ -870,6 +898,7 @@ class DriftRelationship extends DataClass
               ? const Value.absent()
               : Value(description),
       type: Value(type),
+      passages: Value(passages),
       hlc: Value(hlc),
       isDeleted: Value(isDeleted),
     );
@@ -887,6 +916,7 @@ class DriftRelationship extends DataClass
       label: serializer.fromJson<String>(json['label']),
       description: serializer.fromJson<String?>(json['description']),
       type: serializer.fromJson<RelationshipType>(json['type']),
+      passages: serializer.fromJson<IList<SourcePassage>>(json['passages']),
       hlc: serializer.fromJson<String>(json['hlc']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
     );
@@ -901,6 +931,7 @@ class DriftRelationship extends DataClass
       'label': serializer.toJson<String>(label),
       'description': serializer.toJson<String?>(description),
       'type': serializer.toJson<RelationshipType>(type),
+      'passages': serializer.toJson<IList<SourcePassage>>(passages),
       'hlc': serializer.toJson<String>(hlc),
       'isDeleted': serializer.toJson<bool>(isDeleted),
     };
@@ -913,6 +944,7 @@ class DriftRelationship extends DataClass
     String? label,
     Value<String?> description = const Value.absent(),
     RelationshipType? type,
+    IList<SourcePassage>? passages,
     String? hlc,
     bool? isDeleted,
   }) => DriftRelationship(
@@ -922,6 +954,7 @@ class DriftRelationship extends DataClass
     label: label ?? this.label,
     description: description.present ? description.value : this.description,
     type: type ?? this.type,
+    passages: passages ?? this.passages,
     hlc: hlc ?? this.hlc,
     isDeleted: isDeleted ?? this.isDeleted,
   );
@@ -938,6 +971,7 @@ class DriftRelationship extends DataClass
       description:
           data.description.present ? data.description.value : this.description,
       type: data.type.present ? data.type.value : this.type,
+      passages: data.passages.present ? data.passages.value : this.passages,
       hlc: data.hlc.present ? data.hlc.value : this.hlc,
       isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
     );
@@ -952,6 +986,7 @@ class DriftRelationship extends DataClass
           ..write('label: $label, ')
           ..write('description: $description, ')
           ..write('type: $type, ')
+          ..write('passages: $passages, ')
           ..write('hlc: $hlc, ')
           ..write('isDeleted: $isDeleted')
           ..write(')'))
@@ -966,6 +1001,7 @@ class DriftRelationship extends DataClass
     label,
     description,
     type,
+    passages,
     hlc,
     isDeleted,
   );
@@ -979,6 +1015,7 @@ class DriftRelationship extends DataClass
           other.label == this.label &&
           other.description == this.description &&
           other.type == this.type &&
+          other.passages == this.passages &&
           other.hlc == this.hlc &&
           other.isDeleted == this.isDeleted);
 }
@@ -990,6 +1027,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
   final Value<String> label;
   final Value<String?> description;
   final Value<RelationshipType> type;
+  final Value<IList<SourcePassage>> passages;
   final Value<String> hlc;
   final Value<bool> isDeleted;
   final Value<int> rowid;
@@ -1000,6 +1038,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
     this.label = const Value.absent(),
     this.description = const Value.absent(),
     this.type = const Value.absent(),
+    this.passages = const Value.absent(),
     this.hlc = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1011,6 +1050,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
     required String label,
     this.description = const Value.absent(),
     required RelationshipType type,
+    this.passages = const Value.absent(),
     this.hlc = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1026,6 +1066,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
     Expression<String>? label,
     Expression<String>? description,
     Expression<String>? type,
+    Expression<String>? passages,
     Expression<String>? hlc,
     Expression<bool>? isDeleted,
     Expression<int>? rowid,
@@ -1037,6 +1078,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
       if (label != null) 'label': label,
       if (description != null) 'description': description,
       if (type != null) 'type': type,
+      if (passages != null) 'passages': passages,
       if (hlc != null) 'hlc': hlc,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (rowid != null) 'rowid': rowid,
@@ -1050,6 +1092,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
     Value<String>? label,
     Value<String?>? description,
     Value<RelationshipType>? type,
+    Value<IList<SourcePassage>>? passages,
     Value<String>? hlc,
     Value<bool>? isDeleted,
     Value<int>? rowid,
@@ -1061,6 +1104,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
       label: label ?? this.label,
       description: description ?? this.description,
       type: type ?? this.type,
+      passages: passages ?? this.passages,
       hlc: hlc ?? this.hlc,
       isDeleted: isDeleted ?? this.isDeleted,
       rowid: rowid ?? this.rowid,
@@ -1090,6 +1134,11 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
         $DriftRelationshipsTable.$convertertype.toSql(type.value),
       );
     }
+    if (passages.present) {
+      map['passages'] = Variable<String>(
+        $DriftRelationshipsTable.$converterpassages.toSql(passages.value),
+      );
+    }
     if (hlc.present) {
       map['hlc'] = Variable<String>(hlc.value);
     }
@@ -1111,6 +1160,7 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
           ..write('label: $label, ')
           ..write('description: $description, ')
           ..write('type: $type, ')
+          ..write('passages: $passages, ')
           ..write('hlc: $hlc, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('rowid: $rowid')
@@ -4106,6 +4156,7 @@ typedef $$DriftRelationshipsTableCreateCompanionBuilder =
       required String label,
       Value<String?> description,
       required RelationshipType type,
+      Value<IList<SourcePassage>> passages,
       Value<String> hlc,
       Value<bool> isDeleted,
       Value<int> rowid,
@@ -4118,6 +4169,7 @@ typedef $$DriftRelationshipsTableUpdateCompanionBuilder =
       Value<String> label,
       Value<String?> description,
       Value<RelationshipType> type,
+      Value<IList<SourcePassage>> passages,
       Value<String> hlc,
       Value<bool> isDeleted,
       Value<int> rowid,
@@ -4160,6 +4212,16 @@ class $$DriftRelationshipsTableFilterComposer
   ColumnWithTypeConverterFilters<RelationshipType, RelationshipType, String>
   get type => $composableBuilder(
     column: $table.type,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    IList<SourcePassage>,
+    IList<SourcePassage>,
+    String
+  >
+  get passages => $composableBuilder(
+    column: $table.passages,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
@@ -4213,6 +4275,11 @@ class $$DriftRelationshipsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get passages => $composableBuilder(
+    column: $table.passages,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get hlc => $composableBuilder(
     column: $table.hlc,
     builder: (column) => ColumnOrderings(column),
@@ -4256,6 +4323,9 @@ class $$DriftRelationshipsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<RelationshipType, String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<IList<SourcePassage>, String> get passages =>
+      $composableBuilder(column: $table.passages, builder: (column) => column);
 
   GeneratedColumn<String> get hlc =>
       $composableBuilder(column: $table.hlc, builder: (column) => column);
@@ -4316,6 +4386,7 @@ class $$DriftRelationshipsTableTableManager
                 Value<String> label = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<RelationshipType> type = const Value.absent(),
+                Value<IList<SourcePassage>> passages = const Value.absent(),
                 Value<String> hlc = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4326,6 +4397,7 @@ class $$DriftRelationshipsTableTableManager
                 label: label,
                 description: description,
                 type: type,
+                passages: passages,
                 hlc: hlc,
                 isDeleted: isDeleted,
                 rowid: rowid,
@@ -4338,6 +4410,7 @@ class $$DriftRelationshipsTableTableManager
                 required String label,
                 Value<String?> description = const Value.absent(),
                 required RelationshipType type,
+                Value<IList<SourcePassage>> passages = const Value.absent(),
                 Value<String> hlc = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4348,6 +4421,7 @@ class $$DriftRelationshipsTableTableManager
                 label: label,
                 description: description,
                 type: type,
+                passages: passages,
                 hlc: hlc,
                 isDeleted: isDeleted,
                 rowid: rowid,

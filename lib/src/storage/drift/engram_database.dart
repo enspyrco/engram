@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
 import '../../models/relationship.dart';
+import '../../models/source_passage.dart';
 import 'type_converters.dart';
 
 part 'engram_database.g.dart';
@@ -54,6 +55,10 @@ class DriftRelationships extends Table {
   TextColumn get label => text()();
   TextColumn get description => text().nullable()();
   TextColumn get type => text().map(const RelationshipTypeConverter())();
+  TextColumn get passages =>
+      text()
+          .map(const SourcePassageListConverter())
+          .withDefault(const Constant('[]'))();
   TextColumn get hlc => text().withDefault(const Constant(''))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
 
@@ -191,7 +196,7 @@ class EngramDatabase extends _$EngramDatabase {
   EngramDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -244,6 +249,14 @@ class EngramDatabase extends _$EngramDatabase {
         // which fall back to self-rating rather than assessor grading.
         await m.database.customStatement(
           'ALTER TABLE drift_quiz_items ADD COLUMN rubric TEXT',
+        );
+      }
+      if (from < 5) {
+        // v4 → v5: the source passages each relationship was extracted
+        // from, as JSON TEXT; '[]' for relationships extracted before.
+        await m.database.customStatement(
+          "ALTER TABLE drift_relationships ADD COLUMN passages TEXT "
+          "NOT NULL DEFAULT '[]'",
         );
       }
     },

@@ -329,6 +329,7 @@ class IngestNotifier extends Notifier<IngestState> {
         final stopwatch = Stopwatch()..start();
         final result = await extraction
             .extract(
+              documentId: docId,
               documentTitle: docTitle,
               documentContent: content,
               existingConceptIds: graph.concepts.map((c) => c.id).toList(),
@@ -348,7 +349,8 @@ class IngestNotifier extends Notifier<IngestState> {
           '${result.relationships.length} relationships, '
           '${result.quizItems.length} quiz items '
           '(${result.quizItems.where((q) => q.rubric != null).length} '
-          'with a rubric, ${result.rejectedRubricCount} rubrics rejected)',
+          'with a rubric, ${result.rejectedRubricCount} rubrics rejected, '
+          '${result.rejectedPassageCount} passage quotes rejected)',
         );
 
         // Auto-split high-difficulty items into sub-concepts
@@ -523,6 +525,7 @@ class IngestNotifier extends Notifier<IngestState> {
         final stopwatch = Stopwatch()..start();
         final result = await extraction
             .extract(
+              documentId: docId,
               documentTitle: docTitle,
               documentContent: content,
               existingConceptIds: graph.concepts.map((c) => c.id).toList(),
@@ -542,7 +545,8 @@ class IngestNotifier extends Notifier<IngestState> {
           '${result.relationships.length} relationships, '
           '${result.quizItems.length} quiz items '
           '(${result.quizItems.where((q) => q.rubric != null).length} '
-          'with a rubric, ${result.rejectedRubricCount} rubrics rejected)',
+          'with a rubric, ${result.rejectedRubricCount} rubrics rejected, '
+          '${result.rejectedPassageCount} passage quotes rejected)',
         );
 
         // Auto-split high-difficulty items into sub-concepts

@@ -1,3 +1,4 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' hide Rubric;
 
 import '../engine/difficulty_evaluation.dart';
@@ -6,6 +7,7 @@ import '../models/knowledge_graph.dart';
 import '../models/quiz_item.dart';
 import '../models/relationship.dart';
 import '../models/rubric.dart';
+import '../models/source_passage.dart';
 import '../models/sub_concept_suggestion.dart';
 import 'anthropic_tool_call.dart';
 import 'retry.dart';
@@ -29,6 +31,7 @@ Guidelines:
   - `contrast`: Explicit difference between similar concepts A and B.
   - `relatedTo`: General association when no other type fits. Use sparingly.
 - The `label` field should be a natural-language description (e.g. "depends on", "is a type of"), while `type` is the canonical enum value.
+- For each relationship, give `passages`: 1-3 quotes from the document that state or show it. Copy each quote exactly as written in the document, character for character, and make it long enough to occur only once in the document (usually a whole sentence). Never paraphrase, never add or remove formatting, and never join words from different places into one quote: when two separate sentences together make the relationship, give them as two quotes.
 - Create 1-3 quiz items per concept. Questions should test understanding, not just recall.
 - Use clear, concise language. Answers should be 1-3 sentences.
 - The `question` is a free-recall PROBE: it must NOT contain or leak the answer, and must never be yes/no or multiple-choice.
@@ -82,7 +85,14 @@ final _extractionTool = Tool(
         'description': 'How concepts relate to each other.',
         'items': {
           'type': 'object',
-          'required': ['id', 'fromConceptId', 'toConceptId', 'label', 'type'],
+          'required': [
+            'id',
+            'fromConceptId',
+            'toConceptId',
+            'label',
+            'type',
+            'passages',
+          ],
           'properties': {
             'id': {'type': 'string', 'description': 'Unique relationship ID'},
             'fromConceptId': {
@@ -114,6 +124,15 @@ final _extractionTool = Tool(
             'description': {
               'type': 'string',
               'description': 'Optional description of the relationship',
+            },
+            'passages': {
+              'type': 'array',
+              'minItems': 1,
+              'maxItems': 3,
+              'items': {'type': 'string'},
+              'description':
+                  'Quotes copied exactly from the document that state or '
+                  'show this relationship, each occurring only once in it',
             },
           },
         },
@@ -261,6 +280,7 @@ class ExtractionService {
   final String _model;
 
   Future<ExtractionResult> extract({
+    required String documentId,
     required String documentTitle,
     required String documentContent,
     List<String> existingConceptIds = const [],
@@ -307,6 +327,8 @@ class ExtractionService {
     return _parseResult(
       toolInput,
       documentTitle,
+      documentId: documentId,
+      documentContent: documentContent,
       existingConceptIds: existingConceptIds.toSet(),
     );
   }
@@ -437,6 +459,8 @@ class ExtractionService {
   ExtractionResult _parseResult(
     Map<String, dynamic> input,
     String documentTitle, {
+    required String documentId,
+    required String documentContent,
     Set<String> existingConceptIds = const {},
   }) {
     final conceptsList = input['concepts'] as List<dynamic>? ?? [];
@@ -467,6 +491,7 @@ class ExtractionService {
     final validIds = {...extractedIds, ...existingConceptIds};
 
     final relationships = <Relationship>[];
+    var rejectedPassageCount = 0;
     for (final r in relationshipsList) {
       final map = r as Map<String, dynamic>;
       final fromId = map['fromConceptId'] as String;
@@ -475,6 +500,23 @@ class ExtractionService {
       // Skip relationships with orphaned concept references
       if (!validIds.contains(fromId) || !validIds.contains(toId)) {
         continue;
+      }
+
+      final passages = <SourcePassage>[];
+      for (final quote in map['passages'] as List<dynamic>? ?? const []) {
+        final passage = switch (quote) {
+          final String text => SourcePassage.locate(
+            documentId: documentId,
+            documentText: documentContent,
+            quote: text,
+          ),
+          _ => null,
+        };
+        if (passage == null) {
+          rejectedPassageCount++;
+        } else if (!passages.contains(passage)) {
+          passages.add(passage);
+        }
       }
 
       relationships.add(
@@ -488,6 +530,7 @@ class ExtractionService {
             final s? => RelationshipType.tryParse(s),
             null => null,
           },
+          passages: passages.lock,
         ),
       );
     }
@@ -522,6 +565,7 @@ class ExtractionService {
       relationships: relationships,
       quizItems: quizItems,
       rejectedRubricCount: rejectedRubricCount,
+      rejectedPassageCount: rejectedPassageCount,
     );
   }
 }

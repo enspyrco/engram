@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
 import '../../models/relationship.dart';
+import '../../models/source_passage.dart';
 
 /// Converts an [IList<String>] to/from a JSON-encoded TEXT column.
 ///
@@ -43,4 +44,23 @@ class RelationshipTypeConverter
   String toSql(RelationshipType value) {
     return value.name;
   }
+}
+
+/// Converts a relationship's [SourcePassage] list to/from JSON TEXT.
+///
+/// Entries that no longer parse are dropped on read, the way
+/// [Relationship.fromJson] drops them.
+class SourcePassageListConverter
+    extends TypeConverter<IList<SourcePassage>, String> {
+  const SourcePassageListConverter();
+
+  @override
+  IList<SourcePassage> fromSql(String fromDb) => switch (jsonDecode(fromDb)) {
+    final List<dynamic> raw => raw.map(SourcePassage.parse).nonNulls.toIList(),
+    _ => const IListConst([]),
+  };
+
+  @override
+  String toSql(IList<SourcePassage> value) =>
+      jsonEncode([for (final p in value) p.toJson()]);
 }

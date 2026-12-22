@@ -223,6 +223,7 @@ class RecommendationNotifier extends Notifier<RecommendationState> {
       final predictionAccuracy = ref.read(difficultyEvaluationProvider);
 
       final extraction = await extractionService.extract(
+        documentId: docId,
         documentTitle: title,
         documentContent: content,
         existingConceptIds: existingIds,

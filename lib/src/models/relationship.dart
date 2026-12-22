@@ -1,4 +1,7 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:meta/meta.dart';
+
+import 'source_passage.dart';
 
 /// The semantic type of a relationship between two concepts.
 ///
@@ -72,6 +75,7 @@ class Relationship {
     required this.label,
     this.description,
     this.type,
+    this.passages = const IListConst([]),
   });
 
   factory Relationship.fromJson(Map<String, dynamic> json) {
@@ -87,6 +91,11 @@ class Relationship {
           typeStr != null
               ? RelationshipType.tryParse(typeStr) ?? RelationshipType.relatedTo
               : null,
+      passages: switch (json['passages']) {
+        final List<dynamic> raw =>
+          raw.map(SourcePassage.parse).nonNulls.toIList(),
+        _ => const IListConst([]),
+      },
     );
   }
 
@@ -99,6 +108,10 @@ class Relationship {
   /// Explicit relationship type, or `null` for legacy data.
   final RelationshipType? type;
 
+  /// The source text the relationship was extracted from; empty for
+  /// relationships extracted before passages were kept.
+  final IList<SourcePassage> passages;
+
   /// The effective type: explicit [type] if set, otherwise inferred from [label].
   RelationshipType get resolvedType =>
       type ?? RelationshipType.inferFromLabel(label);
@@ -110,6 +123,7 @@ class Relationship {
     'label': label,
     if (description != null) 'description': description,
     'type': resolvedType.name,
+    if (passages.isNotEmpty) 'passages': [for (final p in passages) p.toJson()],
   };
 
   @override

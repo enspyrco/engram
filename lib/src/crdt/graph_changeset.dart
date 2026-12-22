@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+
 import '../models/rubric.dart';
 import '../storage/drift/engram_database.dart';
 import '../storage/drift/type_converters.dart';
@@ -129,6 +131,7 @@ class GraphChangeset {
   static const _tagsConverter = IListStringConverter();
   static const _rubricConverter = IListStringConverter();
   static const _typeConverter = RelationshipTypeConverter();
+  static const _passagesConverter = SourcePassageListConverter();
 
   static Map<String, Object?> _conceptToJson(DriftConcept c) => {
     'id': c.id,
@@ -149,6 +152,7 @@ class GraphChangeset {
     'label': r.label,
     'description': r.description,
     'type': _typeConverter.toSql(r.type),
+    'passages': _passagesConverter.toSql(r.passages),
     'hlc': r.hlc,
     'is_deleted': r.isDeleted ? 1 : 0,
   };
@@ -242,6 +246,11 @@ class GraphChangeset {
       label: m['label'] as String,
       description: m['description'] as String?,
       type: _typeConverter.fromSql(m['type'] as String),
+      // Absent from peers that predate passages.
+      passages: switch (m['passages']) {
+        final String json => _passagesConverter.fromSql(json),
+        _ => const IListConst([]),
+      },
       hlc: m['hlc'] as String,
       isDeleted: _parseBool(m['is_deleted']),
     );
