@@ -7,7 +7,7 @@ import 'package:meta/meta.dart';
 /// A passage is identified by its quote and the text around it ([exact],
 /// [prefix], [suffix]), the shape xflow's text anchors and the W3C
 /// TextQuoteSelector use, so the same passage can be found again after the
-/// document is edited. [start] is only a hint to where it was.
+/// document is edited. [outlineMarkdownOffset] is only a hint to where it was.
 ///
 /// Only [SourcePassage.locate] and [SourcePassage.parse] build one, so
 /// [exact], [prefix] and [suffix] are always the document's own text.
@@ -18,7 +18,7 @@ final class SourcePassage {
     required this.exact,
     required this.prefix,
     required this.suffix,
-    required this.start,
+    required this.outlineMarkdownOffset,
   });
 
   /// The most context kept on each side of [exact], in UTF-16 code units.
@@ -61,7 +61,7 @@ final class SourcePassage {
       exact: documentText.substring(first.start, first.end),
       prefix: documentText.substring(prefixStart, first.start),
       suffix: documentText.substring(first.end, suffixEnd),
-      start: first.start,
+      outlineMarkdownOffset: first.start,
     );
   }
 
@@ -73,18 +73,18 @@ final class SourcePassage {
     final exact = raw['exact'];
     final prefix = raw['prefix'];
     final suffix = raw['suffix'];
-    final start = raw['start'];
+    final offset = raw['outlineMarkdownOffset'];
     if (documentId is! String ||
         exact is! String ||
         prefix is! String ||
         suffix is! String ||
-        start is! int) {
+        offset is! int) {
       return null;
     }
     if (exact.trim().isEmpty ||
         prefix.length > contextLength ||
         suffix.length > contextLength ||
-        start < 0) {
+        offset < 0) {
       return null;
     }
     return SourcePassage._(
@@ -92,7 +92,7 @@ final class SourcePassage {
       exact: exact,
       prefix: prefix,
       suffix: suffix,
-      start: start,
+      outlineMarkdownOffset: offset,
     );
   }
 
@@ -110,16 +110,18 @@ final class SourcePassage {
   /// Up to [contextLength] code units of the document after [exact].
   final String suffix;
 
-  /// Where [exact] began in the document text it was found in, counted in
-  /// UTF-16 code units. A hint only: the document may have changed since.
-  final int start;
+  /// Where [exact] began in the Outline document's markdown, as fetched, counted
+  /// in UTF-16 code units. A hint only: the document may have changed since.
+  /// Named for the text it counts into, since other apps keep hints into
+  /// other texts.
+  final int outlineMarkdownOffset;
 
   Map<String, Object> toJson() => {
     'documentId': documentId,
     'exact': exact,
     'prefix': prefix,
     'suffix': suffix,
-    'start': start,
+    'outlineMarkdownOffset': outlineMarkdownOffset,
   };
 
   @override
@@ -129,13 +131,15 @@ final class SourcePassage {
       other.exact == exact &&
       other.prefix == prefix &&
       other.suffix == suffix &&
-      other.start == start;
+      other.outlineMarkdownOffset == outlineMarkdownOffset;
 
   @override
-  int get hashCode => Object.hash(documentId, exact, prefix, suffix, start);
+  int get hashCode =>
+      Object.hash(documentId, exact, prefix, suffix, outlineMarkdownOffset);
 
   @override
-  String toString() => 'SourcePassage($documentId@$start: $exact)';
+  String toString() =>
+      'SourcePassage($documentId@$outlineMarkdownOffset: $exact)';
 }
 
 /// Whether cutting [text] at [index] splits a surrogate pair.
