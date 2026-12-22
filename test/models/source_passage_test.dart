@@ -9,7 +9,7 @@ void main() {
   );
 
   group('SourcePassage.locate', () {
-    test('keeps the document text, its context and its start', () {
+    test('keeps the document text, its context and its markdown offset', () {
       const text =
           'Stocks change slowly. A delay in a balancing loop '
           'causes oscillation. Flows change fast.';
@@ -20,7 +20,7 @@ void main() {
       expect(passage.exact, 'A delay in a balancing loop causes oscillation.');
       expect(passage.prefix, 'Stocks change slowly. ');
       expect(passage.suffix, ' Flows change fast.');
-      expect(passage.start, text.indexOf('A delay'));
+      expect(passage.outlineMarkdownOffset, text.indexOf('A delay'));
     });
 
     test('context is capped at contextLength code units', () {
@@ -74,7 +74,7 @@ void main() {
       final passage = locate(text, 'target')!;
 
       expect(passage.prefix, 'x' * 31);
-      expect(passage.start, 33);
+      expect(passage.outlineMarkdownOffset, 33);
     });
   });
 
@@ -99,8 +99,11 @@ void main() {
       expect(SourcePassage.parse(json), isNull);
     });
 
-    test('rejects a negative start and a blank exact', () {
-      expect(SourcePassage.parse(passage.toJson()..['start'] = -1), isNull);
+    test('rejects a negative offset and a blank exact', () {
+      expect(
+        SourcePassage.parse(passage.toJson()..['outlineMarkdownOffset'] = -1),
+        isNull,
+      );
       expect(SourcePassage.parse(passage.toJson()..['exact'] = ' '), isNull);
     });
 

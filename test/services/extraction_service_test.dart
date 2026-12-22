@@ -570,7 +570,7 @@ void main() {
       expect(passage.documentId, 'doc-7');
       expect(passage.exact, 'Docker needs Linux to run containers.');
       expect(passage.prefix, 'Docker runs containers. ');
-      expect(passage.start, content.indexOf('Docker needs'));
+      expect(passage.outlineMarkdownOffset, content.indexOf('Docker needs'));
     });
 
     test('missing, repeated and non-string quotes are counted, not kept, '
