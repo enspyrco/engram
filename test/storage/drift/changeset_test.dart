@@ -8,9 +8,11 @@ import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/models/rubric.dart';
+import 'package:engram/src/models/source_passage.dart';
 import 'package:engram/src/models/topic.dart';
 import 'package:engram/src/storage/drift/drift_graph_repository.dart';
 import 'package:engram/src/storage/drift/engram_database.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/quiz_item_helpers.dart';
@@ -63,7 +65,7 @@ void main() {
           parentConceptId: 'c1',
         ),
       ],
-      relationships: const [
+      relationships: [
         Relationship(
           id: 'r1',
           fromConceptId: 'c2',
@@ -71,6 +73,15 @@ void main() {
           label: 'depends on',
           description: 'K8s requires Docker or similar runtime',
           type: RelationshipType.prerequisite,
+          passages: IList([
+            SourcePassage.locate(
+              documentId: 'doc1',
+              documentText:
+                  'Kubernetes schedules containers that a '
+                  'runtime such as Docker runs.',
+              quote: 'a runtime such as Docker',
+            )!,
+          ]),
         ),
       ],
       quizItems: [
@@ -558,6 +569,31 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('serialization', () {
+    test(
+      'a relationship from a peer that predates passages has none',
+      () async {
+        await repoA.seedEmpty(fullGraph());
+        final json = (await repoA.getChangeset(modifiedAfter: '')).toJson();
+        for (final row in json['drift_relationships']! as List<dynamic>) {
+          (row as Map<String, Object?>).remove('passages');
+        }
+
+        final restored = GraphChangeset.fromJson(json);
+        expect(restored.relationships.single.passages, isEmpty);
+      },
+    );
+
+    test('relationship passages survive the wire', () async {
+      await repoA.seedEmpty(fullGraph());
+      final original = await repoA.getChangeset(modifiedAfter: '');
+      final restored = GraphChangeset.fromJson(original.toJson());
+
+      expect(
+        restored.relationships.single.passages.single.exact,
+        'a runtime such as Docker',
+      );
+    });
+
     test('toJson/fromJson round-trips all column types', () async {
       await repoA.seedEmpty(fullGraph());
       final original = await repoA.getChangeset(modifiedAfter: '');

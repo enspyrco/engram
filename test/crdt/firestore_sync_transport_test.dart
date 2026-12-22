@@ -321,6 +321,7 @@ void main() {
             toConceptId: 'c2',
             label: 'depends on',
             type: RelationshipType.prerequisite,
+            passages: IListConst([]),
             hlc: '2026-01-15T10:00:00.000Z-0001-device-B',
             isDeleted: false,
           ),

@@ -149,6 +149,7 @@ class SyncNotifier extends Notifier<SyncStatus> {
           if (content.trim().isEmpty) continue;
 
           final result = await extraction.extract(
+            documentId: docId,
             documentTitle: docTitle,
             documentContent: content,
             existingConceptIds: graph.concepts.map((c) => c.id).toList(),

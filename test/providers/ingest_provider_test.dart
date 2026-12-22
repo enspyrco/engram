@@ -148,6 +148,7 @@ void main() {
 
       when(
         () => mockExtraction.extract(
+          documentId: any(named: 'documentId'),
           documentTitle: any(named: 'documentTitle'),
           documentContent: any(named: 'documentContent'),
           existingConceptIds: any(named: 'existingConceptIds'),
@@ -229,6 +230,7 @@ void main() {
       final ids = [for (var i = 1; i <= 7; i++) 'c$i'];
       when(
         () => mockExtraction.extract(
+          documentId: any(named: 'documentId'),
           documentTitle: any(named: 'documentTitle'),
           documentContent: any(named: 'documentContent'),
           existingConceptIds: any(named: 'existingConceptIds'),
@@ -354,6 +356,7 @@ void main() {
       test('auto-splits items with predictedDifficulty > 8', () async {
         when(
           () => mockExtraction.extract(
+            documentId: any(named: 'documentId'),
             documentTitle: any(named: 'documentTitle'),
             documentContent: any(named: 'documentContent'),
             existingConceptIds: any(named: 'existingConceptIds'),
@@ -455,6 +458,7 @@ void main() {
       test('does not split items with predictedDifficulty <= 8', () async {
         when(
           () => mockExtraction.extract(
+            documentId: any(named: 'documentId'),
             documentTitle: any(named: 'documentTitle'),
             documentContent: any(named: 'documentContent'),
             existingConceptIds: any(named: 'existingConceptIds'),
@@ -511,6 +515,7 @@ void main() {
       test('continues gracefully when split fails', () async {
         when(
           () => mockExtraction.extract(
+            documentId: any(named: 'documentId'),
             documentTitle: any(named: 'documentTitle'),
             documentContent: any(named: 'documentContent'),
             existingConceptIds: any(named: 'existingConceptIds'),
@@ -572,6 +577,7 @@ void main() {
       test('caps at 3 splits per document', () async {
         when(
           () => mockExtraction.extract(
+            documentId: any(named: 'documentId'),
             documentTitle: any(named: 'documentTitle'),
             documentContent: any(named: 'documentContent'),
             existingConceptIds: any(named: 'existingConceptIds'),
@@ -640,6 +646,7 @@ void main() {
         () async {
           when(
             () => mockExtraction.extract(
+              documentId: any(named: 'documentId'),
               documentTitle: any(named: 'documentTitle'),
               documentContent: any(named: 'documentContent'),
               existingConceptIds: any(named: 'existingConceptIds'),

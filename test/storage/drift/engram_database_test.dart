@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:engram/src/models/relationship.dart';
+import 'package:engram/src/models/source_passage.dart';
 import 'package:engram/src/storage/drift/engram_database.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
@@ -508,7 +509,8 @@ void main() {
     tearDown(() => dir.deleteSync(recursive: true));
 
     /// Writes a database file in the v3 shape: the current schema without
-    /// the `rubric` column, holding one quiz item, at `user_version = 3`.
+    /// the `rubric` and `passages` columns, holding one quiz item, at
+    /// `user_version = 3`.
     Future<void> writeV3Database() async {
       final v4 = EngramDatabase.forTesting(NativeDatabase(file));
       await v4
@@ -525,6 +527,9 @@ void main() {
           );
       await v4.customStatement(
         'ALTER TABLE drift_quiz_items DROP COLUMN rubric',
+      );
+      await v4.customStatement(
+        'ALTER TABLE drift_relationships DROP COLUMN passages',
       );
       await v4.customStatement('PRAGMA user_version = 3');
       await v4.close();
@@ -546,6 +551,66 @@ void main() {
       final updated =
           await upgraded.select(upgraded.driftQuizItems).getSingle();
       expect(updated.rubric?.toList(), ['a', 'b']);
+    });
+  });
+
+  group('Schema migration v4→v5', () {
+    late Directory dir;
+    late File file;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('engram_migration_');
+      file = File('${dir.path}/engram.sqlite');
+    });
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    /// Writes a database file in the v4 shape: the current schema without
+    /// the relationship `passages` column, holding one relationship, at
+    /// `user_version = 4`.
+    Future<void> writeV4Database() async {
+      final current = EngramDatabase.forTesting(NativeDatabase(file));
+      await current
+          .into(current.driftRelationships)
+          .insert(
+            DriftRelationshipsCompanion.insert(
+              id: 'r1',
+              fromConceptId: 'c1',
+              toConceptId: 'c2',
+              label: 'depends on',
+              type: RelationshipType.prerequisite,
+            ),
+          );
+      await current.customStatement(
+        'ALTER TABLE drift_relationships DROP COLUMN passages',
+      );
+      await current.customStatement('PRAGMA user_version = 4');
+      await current.close();
+    }
+
+    test('upgrading adds an empty passages column and keeps rows', () async {
+      await writeV4Database();
+
+      final upgraded = EngramDatabase.forTesting(NativeDatabase(file));
+      addTearDown(upgraded.close);
+
+      final row =
+          await upgraded.select(upgraded.driftRelationships).getSingle();
+      expect(row.id, 'r1');
+      expect(row.passages, isEmpty);
+
+      final passage =
+          SourcePassage.locate(
+            documentId: 'doc-1',
+            documentText: 'Docker needs Linux to run.',
+            quote: 'needs Linux',
+          )!;
+      await (upgraded.update(upgraded.driftRelationships)..where(
+        (t) => t.id.equals('r1'),
+      )).write(DriftRelationshipsCompanion(passages: Value(IList([passage]))));
+      final updated =
+          await upgraded.select(upgraded.driftRelationships).getSingle();
+      expect(updated.passages.single, passage);
     });
   });
 

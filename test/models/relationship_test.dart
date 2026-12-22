@@ -1,4 +1,6 @@
 import 'package:engram/src/models/relationship.dart';
+import 'package:engram/src/models/source_passage.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -226,6 +228,55 @@ void main() {
         final restored = Relationship.fromJson(json);
         expect(restored.type, type, reason: 'Failed round-trip for $type');
       }
+    });
+  });
+
+  group('Relationship passages', () {
+    final passage =
+        SourcePassage.locate(
+          documentId: 'doc-1',
+          documentText: 'Docker needs Linux to run containers.',
+          quote: 'Docker needs Linux',
+        )!;
+
+    test('round-trip through JSON', () {
+      final relationship = Relationship(
+        id: 'r1',
+        fromConceptId: 'docker',
+        toConceptId: 'linux',
+        label: 'depends on',
+        passages: IList([passage]),
+      );
+
+      final restored = Relationship.fromJson(relationship.toJson());
+      expect(restored.passages.single, passage);
+    });
+
+    test('legacy JSON without passages reads as none, and writes none', () {
+      final relationship = Relationship.fromJson(const {
+        'id': 'r1',
+        'fromConceptId': 'docker',
+        'toConceptId': 'linux',
+        'label': 'depends on',
+      });
+
+      expect(relationship.passages, isEmpty);
+      expect(relationship.toJson().containsKey('passages'), isFalse);
+    });
+
+    test('a stored passage that no longer parses is dropped', () {
+      final relationship = Relationship.fromJson({
+        'id': 'r1',
+        'fromConceptId': 'docker',
+        'toConceptId': 'linux',
+        'label': 'depends on',
+        'passages': [
+          passage.toJson(),
+          {'exact': 'no document id'},
+        ],
+      });
+
+      expect(relationship.passages.single, passage);
     });
   });
 }

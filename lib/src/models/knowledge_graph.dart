@@ -14,6 +14,7 @@ class ExtractionResult {
     required this.relationships,
     required this.quizItems,
     this.rejectedRubricCount = 0,
+    this.rejectedPassageCount = 0,
   });
 
   final List<Concept> concepts;
@@ -24,6 +25,10 @@ class ExtractionResult {
   /// cards have no rubric, the same as cards Claude gave none, so this count
   /// is what tells a malformed rubric from an omitted one.
   final int rejectedRubricCount;
+
+  /// Relationship quotes that did not occur exactly once in the document,
+  /// so no passage was kept for them.
+  final int rejectedPassageCount;
 }
 
 /// The rows one document's extraction writes, and the ids it drops.

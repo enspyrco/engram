@@ -43,7 +43,7 @@ This is the Claude API tool definition used for structured extraction. Claude is
       "description": "Relationships between concepts, including cross-document connections via existing concept IDs",
       "items": {
         "type": "object",
-        "required": ["id", "fromConceptId", "toConceptId", "label"],
+        "required": ["id", "fromConceptId", "toConceptId", "label", "passages"],
         "properties": {
           "id": {
             "type": "string",
@@ -64,6 +64,13 @@ This is the Claude API tool definition used for structured extraction. Claude is
           "description": {
             "type": "string",
             "description": "Optional explanation of the relationship"
+          },
+          "passages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": { "type": "string" },
+            "description": "Quotes copied exactly from the document that state or show the relationship, each long enough to occur only once (usually a sentence). Engram keeps a quote only if it occurs exactly once, then stores the document's own text plus 32 characters of context on each side."
           }
         }
       }
