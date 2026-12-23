@@ -18,8 +18,8 @@ linter:
     unawaited_futures: true
 
 plugins:
-  is_lint_rules:
-    version: ^0.1.3
+  enspyr_lint_rules:
+    version: ^0.1.0
     diagnostics:
       no_default_on_closed_type: true
       no_json_object_check: true
