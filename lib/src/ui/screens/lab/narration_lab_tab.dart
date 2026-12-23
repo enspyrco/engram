@@ -36,7 +36,8 @@ class _NarrationLabTabState extends State<NarrationLabTab>
     _graph = KnowledgeGraph(
       concepts: [...labInitialConcepts, ...labBatch2Concepts],
       relationships: [...labInitialRelationships, ...labBatch2Relationships],
-      quizItems: [...labInitialQuizItems, ...labBatch2QuizItems],
+      conceptSchedules: [...labInitialSchedules, ...labBatch2Schedules],
+      conceptMeetings: [...labInitialMeetings, ...labBatch2Meetings],
     );
 
     _conceptIds = _graph.concepts.map((c) => c.id).toList();

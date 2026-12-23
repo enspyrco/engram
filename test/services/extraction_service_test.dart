@@ -1,5 +1,6 @@
+import 'dart:convert';
+
 import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
-import 'package:engram/src/engine/difficulty_evaluation.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/services/extraction_service.dart';
 import 'package:mocktail/mocktail.dart';
@@ -43,28 +44,85 @@ void main() {
     service = ExtractionService(apiKey: 'test-key', client: mockClient);
   });
 
-  group('ExtractionService rubrics', () {
-    test('keeps valid rubrics and counts the ones it rejects', () async {
-      Map<String, dynamic> item(String id, Object? rubric) => {
-        'id': id,
-        'conceptId': 'c1',
-        'question': 'Q?',
-        'answer': 'A.',
-        'rubric': rubric,
-      };
-      when(() => mockClient.messages.create(any())).thenAnswer(
-        (_) async => _toolUseMessage({
-          'concepts': [
-            {'id': 'c1', 'name': 'C', 'description': 'D'},
-          ],
-          'quizItems': [
-            item('valid', ['names both terms', 'explains why']),
-            item('too-many', ['a', 'b', 'c', 'd', 'e']),
-            item('not-a-string', ['names both terms', 7]),
-            item('absent', null),
-          ],
-        }),
+  /// Answers every request with [input] and returns the requests made.
+  List<MessageCreateRequest> captureRequests(
+    Map<String, dynamic> input, {
+    String toolName = 'extract_knowledge',
+  }) {
+    final requests = <MessageCreateRequest>[];
+    when(() => mockClient.messages.create(any())).thenAnswer((
+      invocation,
+    ) async {
+      // cast-ok: mocktail records the request passed to create.
+      requests.add(
+        invocation.positionalArguments.first as MessageCreateRequest,
       );
+      return _toolUseMessage(input, toolName: toolName);
+    });
+    return requests;
+  }
+
+  /// The input schema of the single custom tool in [request].
+  InputSchema toolSchemaOf(MessageCreateRequest request) => switch (request
+      .tools!
+      .single) {
+    CustomToolDefinition(:final tool) => tool.inputSchema,
+    final other => fail('expected a custom tool, got $other'),
+  };
+
+  group('ExtractionService request', () {
+    test(
+      'the extraction tool asks for concepts and relationships only',
+      () async {
+        final requests = captureRequests({'concepts': [], 'relationships': []});
+
+        await service.extract(
+          documentId: 'doc-1',
+          documentTitle: 'Doc',
+          documentContent: 'Content',
+        );
+
+        final request = requests.single;
+        final schema = toolSchemaOf(request);
+        expect(schema.required, ['concepts', 'relationships']);
+        expect(
+          schema.properties!.keys,
+          unorderedEquals(['concepts', 'relationships']),
+        );
+
+        final wire = jsonEncode(request.toJson());
+        expect(wire.toLowerCase(), isNot(contains('quiz')));
+        expect(wire, isNot(contains('predictedDifficulty')));
+        expect(wire, isNot(contains('rubric')));
+      },
+    );
+
+    test('the sub-concept tool asks for concepts only', () async {
+      final requests = captureRequests(toolName: 'suggest_sub_concepts', {
+        'subConcepts': [],
+      });
+
+      await service.generateSubConcepts(
+        parentConceptId: 'parent',
+        parentName: 'Parent',
+        parentDescription: 'D',
+        sourceDocumentId: 'doc',
+      );
+
+      final request = requests.single;
+      expect(toolSchemaOf(request).required, ['subConcepts']);
+      final wire = jsonEncode(request.toJson());
+      expect(wire.toLowerCase(), isNot(contains('quiz')));
+      expect(wire, isNot(contains('rubric')));
+    });
+
+    test('a result with only concepts and relationships parses', () async {
+      captureRequests({
+        'concepts': [
+          {'id': 'c1', 'name': 'C', 'description': 'D'},
+        ],
+        'relationships': [],
+      });
 
       final result = await service.extract(
         documentId: 'doc-1',
@@ -72,55 +130,30 @@ void main() {
         documentContent: 'Content',
       );
 
-      final byId = {for (final q in result.quizItems) q.id: q.rubric};
-      expect(byId.keys, ['valid', 'too-many', 'not-a-string', 'absent']);
-      expect(byId['valid']?.criteria, ['names both terms', 'explains why']);
-      expect(byId['too-many'], isNull);
-      expect(byId['not-a-string'], isNull);
-      expect(byId['absent'], isNull);
-      expect(result.rejectedRubricCount, 2);
+      expect(result.concepts.single.id, 'c1');
     });
+  });
 
-    test('sub-concept split counts rejected rubrics too', () async {
-      when(() => mockClient.messages.create(any())).thenAnswer(
-        (_) async => _toolUseMessage(toolName: 'suggest_sub_concepts', {
-          'subConcepts': [
-            {
-              'id': 'parent-a',
-              'name': 'A',
-              'description': 'D',
-              'quizItems': [
-                {
-                  'id': 'qa',
-                  'question': 'Q?',
-                  'answer': 'A.',
-                  'rubric': ['names both terms', 'explains why'],
-                },
-                {
-                  'id': 'qb',
-                  'question': 'Q?',
-                  'answer': 'A.',
-                  'rubric': ['only one'],
-                },
-              ],
-            },
-          ],
-        }),
-      );
+  group('ExtractionService sub-concepts', () {
+    test('each suggested sub-concept becomes a child of the parent', () async {
+      captureRequests(toolName: 'suggest_sub_concepts', {
+        'subConcepts': [
+          {'id': 'parent-a', 'name': 'A', 'description': 'First part'},
+          {'id': 'parent-b', 'name': 'B', 'description': 'Second part'},
+        ],
+      });
 
       final suggestion = await service.generateSubConcepts(
         parentConceptId: 'parent',
         parentName: 'Parent',
         parentDescription: 'D',
-        quizQuestion: 'Q?',
-        quizAnswer: 'A.',
         sourceDocumentId: 'doc',
       );
 
-      final items = suggestion.entries.single.quizItems;
-      expect(items.first.rubric, isNotNull);
-      expect(items.last.rubric, isNull);
-      expect(suggestion.rejectedRubricCount, 1);
+      final children = [for (final e in suggestion.entries) e.concept];
+      expect(children.map((c) => c.id), ['parent-a', 'parent-b']);
+      expect(children.every((c) => c.parentConceptId == 'parent'), isTrue);
+      expect(children.every((c) => c.sourceDocumentId == 'doc'), isTrue);
     });
   });
 
@@ -143,14 +176,6 @@ void main() {
               'fromConceptId': 'new-concept',
               'toConceptId': 'existing-concept',
               'label': 'depends on',
-            },
-          ],
-          'quizItems': [
-            {
-              'id': 'q1',
-              'conceptId': 'new-concept',
-              'question': 'What is new concept?',
-              'answer': 'A newly extracted concept.',
             },
           ],
         }),
@@ -183,7 +208,6 @@ void main() {
               'label': 'depends on',
             },
           ],
-          'quizItems': [],
         }),
       );
 
@@ -216,7 +240,6 @@ void main() {
               'label': 'related to',
             },
           ],
-          'quizItems': [],
         }),
       );
 
@@ -230,68 +253,6 @@ void main() {
       expect(result.relationships, hasLength(1));
       expect(result.relationships.first.fromConceptId, 'existing-a');
       expect(result.relationships.first.toConceptId, 'existing-b');
-    });
-
-    test('quiz items referencing existing concepts are preserved', () async {
-      when(() => mockClient.messages.create(any())).thenAnswer(
-        (_) async => _toolUseMessage({
-          'concepts': [],
-          'relationships': [],
-          'quizItems': [
-            {
-              'id': 'q1',
-              'conceptId': 'existing-concept',
-              'question': 'Review question',
-              'answer': 'Review answer',
-              'predictedDifficulty': 4,
-            },
-          ],
-        }),
-      );
-
-      final result = await service.extract(
-        documentId: 'doc-1',
-        documentTitle: 'Test Doc',
-        documentContent: 'Test content',
-        existingConceptIds: ['existing-concept'],
-      );
-
-      expect(result.quizItems, hasLength(1));
-      expect(result.quizItems.first.conceptId, 'existing-concept');
-    });
-
-    test('quiz items referencing unknown concepts are dropped', () async {
-      when(() => mockClient.messages.create(any())).thenAnswer(
-        (_) async => _toolUseMessage({
-          'concepts': [
-            {'id': 'c1', 'name': 'C1', 'description': 'Desc'},
-          ],
-          'relationships': [],
-          'quizItems': [
-            {
-              'id': 'q1',
-              'conceptId': 'c1',
-              'question': 'Q valid?',
-              'answer': 'Yes.',
-            },
-            {
-              'id': 'q2',
-              'conceptId': 'orphan-id',
-              'question': 'Q orphan?',
-              'answer': 'Should be dropped.',
-            },
-          ],
-        }),
-      );
-
-      final result = await service.extract(
-        documentId: 'doc-1',
-        documentTitle: 'Test Doc',
-        documentContent: 'Test content',
-      );
-
-      expect(result.quizItems, hasLength(1));
-      expect(result.quizItems.first.id, 'q1');
     });
 
     test(
@@ -317,7 +278,6 @@ void main() {
                 'label': 'related to',
               },
             ],
-            'quizItems': [],
           }),
         );
 
@@ -365,7 +325,6 @@ void main() {
               'type': 'analogy',
             },
           ],
-          'quizItems': [],
         }),
       );
 
@@ -399,7 +358,6 @@ void main() {
                 // no 'type' field
               },
             ],
-            'quizItems': [],
           }),
         );
 
@@ -417,111 +375,6 @@ void main() {
         );
       },
     );
-  });
-
-  group('ExtractionService calibration feedback', () {
-    test(
-      'includes calibration note when predictionAccuracy is provided',
-      () async {
-        MessageCreateRequest? capturedRequest;
-
-        when(() => mockClient.messages.create(any())).thenAnswer((
-          invocation,
-        ) async {
-          capturedRequest =
-              invocation.positionalArguments.first as MessageCreateRequest;
-          return _toolUseMessage({
-            'concepts': [],
-            'relationships': [],
-            'quizItems': [],
-          });
-        });
-
-        const evaluation = DifficultyEvaluationResult(
-          evaluatedCount: 10,
-          totalPredicted: 15,
-          meanAbsoluteError: 1.5,
-          bandAccuracy: {
-            DifficultyBand.low: BandAccuracy(correct: 3, predicted: 4),
-            DifficultyBand.medium: BandAccuracy(correct: 4, predicted: 5),
-            DifficultyBand.high: BandAccuracy(correct: 0, predicted: 1),
-          },
-        );
-
-        await service.extract(
-          documentId: 'doc-1',
-          documentTitle: 'Test Doc',
-          documentContent: 'Test content',
-          predictionAccuracy: evaluation,
-        );
-
-        expect(capturedRequest, isNotNull);
-        final message = capturedRequest!.messages.first;
-        final text = (message.content as TextMessageContent).text;
-
-        expect(text, contains('Difficulty calibration'));
-        expect(text, contains('10 cards'));
-        expect(text, contains('1.5'));
-        expect(text, contains('Low band (1-3): 3/4 correct'));
-        expect(text, contains('Medium band (4-6): 4/5 correct'));
-        expect(text, contains('High band (7-10): 0/1 correct'));
-      },
-    );
-
-    test('omits calibration note when predictionAccuracy is null', () async {
-      MessageCreateRequest? capturedRequest;
-
-      when(() => mockClient.messages.create(any())).thenAnswer((
-        invocation,
-      ) async {
-        capturedRequest =
-            invocation.positionalArguments.first as MessageCreateRequest;
-        return _toolUseMessage({
-          'concepts': [],
-          'relationships': [],
-          'quizItems': [],
-        });
-      });
-
-      await service.extract(
-        documentId: 'doc-1',
-        documentTitle: 'Test Doc',
-        documentContent: 'Test content',
-      );
-
-      expect(capturedRequest, isNotNull);
-      final message = capturedRequest!.messages.first;
-      final text = (message.content as TextMessageContent).text;
-      expect(text, isNot(contains('Difficulty calibration')));
-    });
-
-    test('omits calibration note when evaluatedCount is 0', () async {
-      MessageCreateRequest? capturedRequest;
-
-      when(() => mockClient.messages.create(any())).thenAnswer((
-        invocation,
-      ) async {
-        capturedRequest =
-            invocation.positionalArguments.first as MessageCreateRequest;
-        return _toolUseMessage({
-          'concepts': [],
-          'relationships': [],
-          'quizItems': [],
-        });
-      });
-
-      await service.extract(
-        documentId: 'doc-1',
-        documentTitle: 'Test Doc',
-        documentContent: 'Test content',
-        predictionAccuracy: DifficultyEvaluationResult.empty(),
-      );
-
-      expect(capturedRequest, isNotNull);
-      final message = capturedRequest!.messages.first;
-      final text = (message.content as TextMessageContent).text;
-      expect(text, isNot(contains('Difficulty calibration')));
-    });
   });
 
   group('ExtractionService relationship passages', () {
@@ -549,7 +402,6 @@ void main() {
               'passages': quotes,
             },
           ],
-          'quizItems': [],
         }),
       );
       final result = await service.extract(
@@ -614,7 +466,6 @@ void main() {
                 'type': 'prerequisite',
               },
             ],
-            'quizItems': [],
           }),
         );
         final result = await service.extract(

@@ -4,8 +4,7 @@ import '../models/recommendation.dart';
 /// Evaluate how well a recommendation's predicted edges matched actual
 /// edges created by ingesting the document.
 ///
-/// Pure function (follows `difficulty_evaluation.dart` pattern).
-/// Compares predicted concept-name pairs against actual relationship
+/// Pure function. Compares predicted concept-name pairs against actual relationship
 /// endpoints in the post-ingestion graph that weren't in the pre-ingestion
 /// graph.
 RecommendationEvaluationResult evaluateRecommendation({

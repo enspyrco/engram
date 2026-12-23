@@ -1,22 +1,21 @@
+import '../models/concept.dart';
 import '../models/knowledge_graph.dart';
-import '../models/quiz_item.dart';
 import 'graph_analyzer.dart';
 
 const maxSessionSize = 20;
 
-/// Returns quiz items that are due for review from unlocked concepts,
-/// sorted with foundational concepts first, then oldest-due,
-/// capped at [maxItems] (defaults to [maxSessionSize], pass `null` for no cap).
+/// Returns the unlocked concepts due for review, foundational concepts
+/// first, then new concepts, then oldest-due, capped at [maxConcepts]
+/// (defaults to [maxSessionSize], pass `null` for no cap).
 ///
-/// When [collectionId] is set, only items from concepts belonging to
-/// documents in that collection are included. Unlocking remains graph-wide.
-///
-/// When [topicDocumentIds] is set, only items from concepts in those documents
-/// are included. This takes precedence over [collectionId].
-List<QuizItem> scheduleDueItems(
+/// A new concept (no schedule yet) is due. When [collectionId] is set, only
+/// concepts from documents in that collection are included; unlocking stays
+/// graph-wide. When [topicDocumentIds] is set, only concepts from those
+/// documents are included, taking precedence over [collectionId].
+List<Concept> scheduleDueConcepts(
   KnowledgeGraph graph, {
   DateTime? now,
-  int? maxItems = maxSessionSize,
+  int? maxConcepts = maxSessionSize,
   String? collectionId,
   Set<String>? topicDocumentIds,
 }) {
@@ -26,51 +25,44 @@ List<QuizItem> scheduleDueItems(
   final unlockedIds = analyzer.unlockedConcepts.toSet();
   final foundationalIds = analyzer.foundationalConcepts.toSet();
 
-  // Build concept filter based on topic or collection scope.
-  Set<String>? scopedConceptIds;
-  if (topicDocumentIds != null) {
-    scopedConceptIds =
-        graph.concepts
-            .where((c) => topicDocumentIds.contains(c.sourceDocumentId))
-            .map((c) => c.id)
-            .toSet();
-  } else if (collectionId != null) {
-    final collectionDocIds =
-        graph.documentMetadata
-            .where((m) => m.collectionId == collectionId)
-            .map((m) => m.documentId)
-            .toSet();
-    scopedConceptIds =
-        graph.concepts
-            .where((c) => collectionDocIds.contains(c.sourceDocumentId))
-            .map((c) => c.id)
-            .toSet();
-  }
+  final Set<String>? scopedDocumentIds =
+      topicDocumentIds ??
+      switch (collectionId) {
+        final id? =>
+          graph.documentMetadata
+              .where((m) => m.collectionId == id)
+              .map((m) => m.documentId)
+              .toSet(),
+        null => null,
+      };
 
   final due =
-      graph.quizItems.where((item) {
-        // Only include items from unlocked concepts
-        if (!unlockedIds.contains(item.conceptId)) return false;
-        // Filter by topic or collection when set
-        if (scopedConceptIds != null &&
-            !scopedConceptIds.contains(item.conceptId)) {
+      graph.concepts.where((concept) {
+        if (!unlockedIds.contains(concept.id)) return false;
+        if (scopedDocumentIds != null &&
+            !scopedDocumentIds.contains(concept.sourceDocumentId)) {
           return false;
         }
-        return !item.nextReview.isAfter(currentTime);
+        return graph.scheduleOf(concept.id)?.isDueAt(currentTime) ?? true;
       }).toList();
 
-  // Sort: foundational first, then by due date within each tier
+  // Foundational first; within a tier, new concepts, then by due date.
   due.sort((a, b) {
-    final aFoundational = foundationalIds.contains(a.conceptId);
-    final bFoundational = foundationalIds.contains(b.conceptId);
+    final aFoundational = foundationalIds.contains(a.id);
+    final bFoundational = foundationalIds.contains(b.id);
     if (aFoundational != bFoundational) {
       return aFoundational ? -1 : 1;
     }
-    return a.nextReview.compareTo(b.nextReview);
+    return switch ((graph.scheduleOf(a.id), graph.scheduleOf(b.id))) {
+      (null, null) => 0,
+      (null, _) => -1,
+      (_, null) => 1,
+      (final sa?, final sb?) => sa.nextReview.compareTo(sb.nextReview),
+    };
   });
 
-  if (maxItems != null && due.length > maxItems) {
-    return due.sublist(0, maxItems);
+  if (maxConcepts != null && due.length > maxConcepts) {
+    return due.sublist(0, maxConcepts);
   }
   return due;
 }

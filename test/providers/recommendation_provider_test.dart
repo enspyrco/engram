@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_gap.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
+import 'package:engram/src/models/concept_schedule.dart';
 import 'package:engram/src/models/recommendation.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
@@ -108,7 +108,6 @@ void main() {
             documentTitle: any(named: 'documentTitle'),
             documentContent: any(named: 'documentContent'),
             existingConceptIds: any(named: 'existingConceptIds'),
-            predictionAccuracy: any(named: 'predictionAccuracy'),
           ),
         ).thenAnswer(
           (_) async => ExtractionResult(
@@ -129,7 +128,6 @@ void main() {
                 type: RelationshipType.enables,
               ),
             ],
-            quizItems: const [],
           ),
         );
 
@@ -260,7 +258,6 @@ void main() {
           documentTitle: any(named: 'documentTitle'),
           documentContent: any(named: 'documentContent'),
           existingConceptIds: any(named: 'existingConceptIds'),
-          predictionAccuracy: any(named: 'predictionAccuracy'),
         ),
       ).thenAnswer(
         (_) async => ExtractionResult(
@@ -281,7 +278,6 @@ void main() {
               type: RelationshipType.enables,
             ),
           ],
-          quizItems: const [],
         ),
       );
 
@@ -333,8 +329,8 @@ class _InMemoryGraphNotifier extends KnowledgeGraphNotifier {
   Future<KnowledgeGraph> build() async => _graph;
 
   @override
-  Future<void> updateQuizItem(QuizItem updated) async {
-    _graph = _graph.withUpdatedQuizItem(updated);
+  Future<void> updateConceptSchedule(ConceptSchedule schedule) async {
+    _graph = _graph.withConceptSchedule(schedule);
     state = AsyncData(_graph);
   }
 

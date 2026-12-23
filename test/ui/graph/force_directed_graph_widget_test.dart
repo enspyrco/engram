@@ -1,10 +1,11 @@
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/ui/graph/force_directed_graph_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('ForceDirectedGraphWidget', () {
@@ -32,14 +33,7 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       await tester.pumpWidget(
@@ -66,14 +60,7 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       await tester.pumpWidget(
@@ -305,14 +292,7 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       var glowCompleted = false;

@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../engine/fsrs_engine.dart';
 import '../../engine/mastery_state.dart';
 import '../../models/concept.dart';
+import '../../models/concept_schedule.dart';
 import '../../models/knowledge_graph.dart';
-import '../../models/quiz_item.dart';
 import '../../models/relationship.dart';
 import '../graph/force_directed_graph_widget.dart';
 import 'lab/lab_test_data.dart';
@@ -65,9 +66,6 @@ class _GraphLabScreenState extends State<GraphLabScreen> {
     // Always include all 6 initial concepts.
     final concepts = List<Concept>.of(labInitialConcepts);
     final relationships = List<Relationship>.of(labInitialRelationships);
-    final quizItems = <QuizItem>[
-      for (final item in labInitialQuizItems) _applyOverrides(item),
-    ];
 
     // Add batch 2 concepts up to _batch2Count.
     if (_batch2Count > 0) {
@@ -80,112 +78,87 @@ class _GraphLabScreenState extends State<GraphLabScreen> {
           relationships.add(rel);
         }
       }
-      for (final item in labBatch2QuizItems) {
-        if (visibleIds.contains(item.conceptId)) {
-          quizItems.add(_applyOverrides(item));
-        }
-      }
     }
+
+    final baseSchedules = {
+      for (final s in [...labInitialSchedules, ...labBatch2Schedules])
+        s.conceptId: s,
+    };
+    final schedules = [
+      for (final concept in concepts)
+        if (_applyOverrides(concept.id, baseSchedules[concept.id])
+            case final schedule?)
+          schedule,
+    ];
 
     _graph = KnowledgeGraph(
       concepts: concepts,
       relationships: relationships,
-      quizItems: quizItems,
+      conceptSchedules: schedules,
+      // A concept with a schedule has been met; the rest have not.
+      conceptMeetings: [for (final s in schedules) labMeeting(s.conceptId)],
     );
   }
 
-  QuizItem _applyOverrides(QuizItem item) {
-    var result = item;
-    final masteryIdx = _masteryOverrides[item.conceptId];
-    if (masteryIdx != null) {
-      result = _quizItemForMasteryIndex(result, masteryIdx);
-    }
-    final freshness = _freshnessOverrides[item.conceptId];
-    if (freshness != null) {
-      result = _quizItemWithFreshness(result, freshness);
+  ConceptSchedule? _applyOverrides(String conceptId, ConceptSchedule? base) {
+    var result = switch (_masteryOverrides[conceptId]) {
+      final index? => _scheduleForMasteryIndex(conceptId, index),
+      null => base,
+    };
+    final freshness = _freshnessOverrides[conceptId];
+    if (freshness != null && result != null) {
+      result = _scheduleWithFreshness(result, freshness);
     }
     return result;
   }
 
-  /// Create a quiz item whose FSRS fields produce the desired mastery state.
-  QuizItem _quizItemForMasteryIndex(QuizItem original, int index) {
-    switch (index) {
-      case 0: // due — no lastReview, no FSRS fields
-        return QuizItem(
-          id: original.id,
-          conceptId: original.conceptId,
-          question: original.question,
-          answer: original.answer,
-          interval: 0,
-          nextReview: labNow,
-          lastReview: null,
-        );
-      case 1: // learning — FSRS state 1 (learning phase)
-        return QuizItem(
-          id: original.id,
-          conceptId: original.conceptId,
-          question: original.question,
-          answer: original.answer,
-          interval: 7,
-          nextReview: labNow.add(const Duration(days: 7)),
-          lastReview: labNow.subtract(const Duration(days: 1)),
-          difficulty: 5.0,
-          stability: 5.0,
-          fsrsState: 1,
-          lapses: 0,
-        );
-      case 2: // mastered — FSRS state 2 (review), high stability
-        return QuizItem(
-          id: original.id,
-          conceptId: original.conceptId,
-          question: original.question,
-          answer: original.answer,
-          interval: 30,
-          nextReview: labNow.add(const Duration(days: 30)),
-          lastReview: labNow.subtract(const Duration(days: 2)),
-          difficulty: 5.0,
-          stability: 100.0,
-          fsrsState: 2,
-          lapses: 0,
-        );
-      case 3: // fading — FSRS state 2 but old lastReview (45 days ago)
-        return QuizItem(
-          id: original.id,
-          conceptId: original.conceptId,
-          question: original.question,
-          answer: original.answer,
-          interval: 30,
-          nextReview: labNow,
-          lastReview: labNow.subtract(const Duration(days: 45)),
-          difficulty: 5.0,
-          stability: 1000.0,
-          fsrsState: 2,
-          lapses: 0,
-        );
-      default:
-        return original;
-    }
+  /// A schedule whose FSRS fields produce the desired mastery state; null
+  /// (a new concept) for due.
+  ConceptSchedule? _scheduleForMasteryIndex(String conceptId, int index) {
+    return switch (index) {
+      1 => labSchedule(
+        conceptId,
+        stability: 5.0,
+        fsrsState: FsrsState.learning,
+        reviewedDaysAgo: 1,
+        dueInDays: 7,
+      ),
+      2 => labSchedule(
+        conceptId,
+        stability: 100.0,
+        fsrsState: FsrsState.review,
+        reviewedDaysAgo: 2,
+        dueInDays: 30,
+      ),
+      3 => labSchedule(
+        conceptId,
+        stability: 1000.0,
+        fsrsState: FsrsState.review,
+        reviewedDaysAgo: 45,
+        dueInDays: 0,
+      ),
+      _ => null,
+    };
   }
 
-  /// Adjust a quiz item's lastReview to produce the desired freshness value.
-  /// freshness = 1.0 - 0.7 * min(daysSince / 60, 1.0)
-  /// -> daysSince = (1.0 - freshness) / 0.7 * 60
-  QuizItem _quizItemWithFreshness(QuizItem original, double freshness) {
+  /// Moves a schedule's last review back to produce roughly the desired
+  /// freshness: daysSince = (1.0 - freshness) / 0.7 * 60.
+  ConceptSchedule _scheduleWithFreshness(
+    ConceptSchedule original,
+    double freshness,
+  ) {
     final daysSince = ((1.0 - freshness) / 0.7 * 60).round();
-    final lastReview = labNow.subtract(Duration(days: daysSince));
-    return QuizItem(
-      id: original.id,
-      conceptId: original.conceptId,
-      question: original.question,
-      answer: original.answer,
-      interval: original.interval,
-      nextReview: original.nextReview,
-      lastReview: lastReview,
-      difficulty: original.difficulty,
-      stability: original.stability,
-      fsrsState: original.fsrsState,
-      lapses: original.lapses,
-    );
+    return ConceptSchedule.parse(
+          conceptId: original.conceptId,
+          difficulty: original.difficulty,
+          stability: original.stability,
+          fsrsState: original.fsrsState.value,
+          lapses: original.lapses,
+          lastReview: labNow.subtract(Duration(days: daysSince)),
+          nextReview: original.nextReview,
+          reviewCount: original.reviewCount,
+        ) ??
+        original;
   }
 
   // ---------------------------------------------------------------------------

@@ -23,5 +23,5 @@ final availableCollectionsProvider = Provider<List<({String id, String name})>>(
   },
 );
 
-/// Currently selected collection for quiz filtering. `null` means all.
+/// Currently selected collection for filtering. `null` means all.
 final selectedCollectionIdProvider = StateProvider<String?>((ref) => null);

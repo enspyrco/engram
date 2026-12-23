@@ -1,13 +1,6 @@
 import 'package:fsrs/fsrs.dart' as fsrs;
 
-/// Index of initial stability for a "good" first rating in FSRS default
-/// parameters (~3.26 days). Part of the FSRS-5 spec parameter layout.
-const _goodInitialStabilityIndex = 2;
-
-/// FSRS rating for a quiz review (4-point scale).
-///
-/// Maps to SM-2's 0-5 scale in Phase 2:
-///   0-1 → again, 2 → hard, 3 → good, 4-5 → easy
+/// FSRS rating for one review (4-point scale).
 enum FsrsRating {
   again,
   hard,
@@ -28,7 +21,31 @@ enum FsrsRating {
   }
 }
 
-/// Result of an FSRS review or initialization.
+/// The FSRS learning phase a schedule is in.
+enum FsrsState {
+  learning(1),
+  review(2),
+  relearning(3);
+
+  const FsrsState(this.value);
+
+  /// The FSRS state number: 1 learning, 2 review, 3 relearning.
+  final int value;
+
+  /// The state for [value], or null when it is not 1, 2 or 3.
+  static FsrsState? parse(int value) {
+    for (final state in values) {
+      if (state.value == value) return state;
+    }
+    return null;
+  }
+
+  fsrs.State _toFsrs() => fsrs.State.fromValue(value);
+
+  static FsrsState _fromFsrs(fsrs.State state) => parse(state.value)!;
+}
+
+/// Result of one FSRS review.
 class FsrsResult {
   const FsrsResult({
     required this.difficulty,
@@ -39,133 +56,122 @@ class FsrsResult {
     required this.nextReview,
   });
 
-  /// Card difficulty (1.0-10.0). Mean-reverts over time, solving SM-2 ease hell.
+  /// Difficulty (1.0-10.0). Mean-reverts over time.
   final double difficulty;
 
   /// Memory stability in days — the interval at which recall = 90%.
   final double stability;
 
-  /// FSRS state: 1=learning, 2=review, 3=relearning.
-  final int fsrsState;
+  final FsrsState fsrsState;
 
-  /// Number of times the card lapsed (review → relearning).
+  /// Number of times the memory lapsed (review → relearning).
   final int lapses;
 
   /// Scheduled interval in days.
   final int intervalDays;
 
-  /// When the card is next due for review.
+  /// When the next review is due.
   final DateTime nextReview;
 }
 
-/// Review a card using the FSRS algorithm.
-///
-/// Pure function — creates a [fsrs.Scheduler] and [fsrs.Card] internally,
-/// runs the review, and maps the result back to [FsrsResult].
-/// The rest of the codebase never imports `package:fsrs` directly.
-FsrsResult reviewFsrs({
+fsrs.Scheduler _scheduler(double desiredRetention) => fsrs.Scheduler(
+  desiredRetention: desiredRetention,
+  enableFuzzing: false,
+  // Empty steps: the first review moves straight to day-based intervals.
+  learningSteps: const [],
+  relearningSteps: const [],
+);
+
+FsrsResult _review({
+  required fsrs.Card card,
   required FsrsRating rating,
-  required double difficulty,
-  required double stability,
-  required int fsrsState,
   required int lapses,
-  required DateTime lastReview,
-  DateTime? now,
-  double desiredRetention = 0.9,
+  required DateTime now,
+  required double desiredRetention,
 }) {
-  final currentTime = now ?? DateTime.now().toUtc();
-
-  final scheduler = fsrs.Scheduler(
-    desiredRetention: desiredRetention,
-    enableFuzzing: false,
-    // Empty steps: cards graduate to review state immediately.
-    // QuizItem uses day-based intervals; minute-based learning steps
-    // can be added in Phase 2 if needed.
-    learningSteps: const [],
-    relearningSteps: const [],
-  );
-
-  final card = fsrs.Card(
-    cardId: 0,
-    state: fsrs.State.fromValue(fsrsState),
-    stability: stability,
-    difficulty: difficulty,
-    due: currentTime,
-    lastReview: lastReview,
-  );
-
-  // Track lapses: increment when rating is "again" while in review state
+  // A lapse is an "again" while in the review state.
   final newLapses =
-      (rating == FsrsRating.again && fsrsState == fsrs.State.review.value)
+      (rating == FsrsRating.again && card.state == fsrs.State.review)
           ? lapses + 1
           : lapses;
 
-  final (card: reviewedCard, reviewLog: _) = scheduler.reviewCard(
-    card,
-    rating._toFsrs(),
-    reviewDateTime: currentTime,
-  );
-
-  final intervalDays = reviewedCard.due.difference(currentTime).inDays;
+  final (card: reviewedCard, reviewLog: _) = _scheduler(
+    desiredRetention,
+  ).reviewCard(card, rating._toFsrs(), reviewDateTime: now);
 
   return FsrsResult(
     difficulty: reviewedCard.difficulty!,
     stability: reviewedCard.stability!,
-    fsrsState: reviewedCard.state.value,
+    fsrsState: FsrsState._fromFsrs(reviewedCard.state),
     lapses: newLapses,
-    intervalDays: intervalDays,
+    intervalDays: reviewedCard.due.difference(now).inDays,
     nextReview: reviewedCard.due,
   );
 }
 
-/// Create initial FSRS state from Claude's predicted difficulty.
+/// The first FSRS review of something never reviewed before.
 ///
-/// Sets difficulty from prediction (clamped to 1.0-10.0) and stability
-/// from the FSRS "good" initial parameter (~3.26 days). This ensures
-/// the first [reviewFsrs] call uses the "existing card" update path
-/// (mean reversion) rather than overwriting both from the rating.
-FsrsResult initializeFsrsCard({double? predictedDifficulty, DateTime? now}) {
-  final currentTime = now ?? DateTime.now().toUtc();
+/// FSRS takes the initial difficulty and stability from [rating].
+FsrsResult firstReviewFsrs({
+  required FsrsRating rating,
+  required DateTime now,
+  double desiredRetention = 0.9,
+}) => _review(
+  card: fsrs.Card(cardId: 0, due: now),
+  rating: rating,
+  lapses: 0,
+  now: now,
+  desiredRetention: desiredRetention,
+);
 
-  final difficulty =
-      predictedDifficulty != null ? predictedDifficulty.clamp(1.0, 10.0) : 5.0;
-
-  // Use "good" initial stability from FSRS default parameters
-  final stability = fsrs.defaultParameters[_goodInitialStabilityIndex];
-
-  return FsrsResult(
-    difficulty: difficulty,
+/// One FSRS review step from an existing state.
+///
+/// Pure function: the rest of the codebase never imports `package:fsrs`.
+FsrsResult reviewFsrs({
+  required FsrsRating rating,
+  required double difficulty,
+  required double stability,
+  required FsrsState fsrsState,
+  required int lapses,
+  required DateTime lastReview,
+  required DateTime now,
+  double desiredRetention = 0.9,
+}) => _review(
+  card: fsrs.Card(
+    cardId: 0,
+    state: fsrsState._toFsrs(),
     stability: stability,
-    fsrsState: fsrs.State.learning.value,
-    lapses: 0,
-    intervalDays: 0,
-    nextReview: currentTime,
-  );
-}
+    difficulty: difficulty,
+    due: now,
+    lastReview: lastReview,
+  ),
+  rating: rating,
+  lapses: lapses,
+  now: now,
+  desiredRetention: desiredRetention,
+);
 
-/// Compute the probability that a card is correctly recalled right now.
+/// The probability of recalling something right now.
 ///
 /// Uses the FSRS power-law forgetting curve. Returns 0.0 if stability
 /// is zero or negative.
 double fsrsRetrievability({
   required double stability,
-  required int fsrsState,
+  required FsrsState fsrsState,
   required DateTime lastReview,
-  DateTime? now,
+  required DateTime now,
 }) {
   if (stability <= 0) return 0.0;
-
-  final currentTime = now ?? DateTime.now().toUtc();
 
   final scheduler = fsrs.Scheduler();
   final card = fsrs.Card(
     cardId: 0,
-    state: fsrs.State.fromValue(fsrsState),
+    state: fsrsState._toFsrs(),
     stability: stability,
     difficulty: 5.0, // doesn't affect retrievability calculation
     lastReview: lastReview,
-    due: currentTime,
+    due: now,
   );
 
-  return scheduler.getCardRetrievability(card, currentDateTime: currentTime);
+  return scheduler.getCardRetrievability(card, currentDateTime: now);
 }

@@ -1169,21 +1169,12 @@ class DriftRelationshipsCompanion extends UpdateCompanion<DriftRelationship> {
   }
 }
 
-class $DriftQuizItemsTable extends DriftQuizItems
-    with TableInfo<$DriftQuizItemsTable, DriftQuizItem> {
+class $ConceptSchedulesTable extends ConceptSchedules
+    with TableInfo<$ConceptSchedulesTable, ConceptScheduleRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $DriftQuizItemsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
+  $ConceptSchedulesTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _conceptIdMeta = const VerificationMeta(
     'conceptId',
   );
@@ -1195,35 +1186,55 @@ class $DriftQuizItemsTable extends DriftQuizItems
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _questionMeta = const VerificationMeta(
-    'question',
+  static const VerificationMeta _difficultyMeta = const VerificationMeta(
+    'difficulty',
   );
   @override
-  late final GeneratedColumn<String> question = GeneratedColumn<String>(
-    'question',
+  late final GeneratedColumn<double> difficulty = GeneratedColumn<double>(
+    'difficulty',
     aliasedName,
     false,
-    type: DriftSqlType.string,
+    type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _answerMeta = const VerificationMeta('answer');
+  static const VerificationMeta _stabilityMeta = const VerificationMeta(
+    'stability',
+  );
   @override
-  late final GeneratedColumn<String> answer = GeneratedColumn<String>(
-    'answer',
+  late final GeneratedColumn<double> stability = GeneratedColumn<double>(
+    'stability',
     aliasedName,
     false,
-    type: DriftSqlType.string,
+    type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _intervalMeta = const VerificationMeta(
-    'interval',
-  );
   @override
-  late final GeneratedColumn<int> interval = GeneratedColumn<int>(
-    'interval',
+  late final GeneratedColumnWithTypeConverter<FsrsState, int> fsrsState =
+      GeneratedColumn<int>(
+        'fsrs_state',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<FsrsState>($ConceptSchedulesTable.$converterfsrsState);
+  static const VerificationMeta _lapsesMeta = const VerificationMeta('lapses');
+  @override
+  late final GeneratedColumn<int> lapses = GeneratedColumn<int>(
+    'lapses',
     aliasedName,
     false,
     type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastReviewMeta = const VerificationMeta(
+    'lastReview',
+  );
+  @override
+  late final GeneratedColumn<String> lastReview = GeneratedColumn<String>(
+    'last_review',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
   static const VerificationMeta _nextReviewMeta = const VerificationMeta(
@@ -1237,70 +1248,6 @@ class $DriftQuizItemsTable extends DriftQuizItems
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _lastReviewMeta = const VerificationMeta(
-    'lastReview',
-  );
-  @override
-  late final GeneratedColumn<String> lastReview = GeneratedColumn<String>(
-    'last_review',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _difficultyMeta = const VerificationMeta(
-    'difficulty',
-  );
-  @override
-  late final GeneratedColumn<double> difficulty = GeneratedColumn<double>(
-    'difficulty',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _stabilityMeta = const VerificationMeta(
-    'stability',
-  );
-  @override
-  late final GeneratedColumn<double> stability = GeneratedColumn<double>(
-    'stability',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _fsrsStateMeta = const VerificationMeta(
-    'fsrsState',
-  );
-  @override
-  late final GeneratedColumn<int> fsrsState = GeneratedColumn<int>(
-    'fsrs_state',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _lapsesMeta = const VerificationMeta('lapses');
-  @override
-  late final GeneratedColumn<int> lapses = GeneratedColumn<int>(
-    'lapses',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _predictedDifficultyMeta =
-      const VerificationMeta('predictedDifficulty');
-  @override
-  late final GeneratedColumn<double> predictedDifficulty =
-      GeneratedColumn<double>(
-        'predicted_difficulty',
-        aliasedName,
-        true,
-        type: DriftSqlType.double,
-        requiredDuringInsert: false,
-      );
   static const VerificationMeta _reviewCountMeta = const VerificationMeta(
     'reviewCount',
   );
@@ -1310,18 +1257,8 @@ class $DriftQuizItemsTable extends DriftQuizItems
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
+    requiredDuringInsert: true,
   );
-  @override
-  late final GeneratedColumnWithTypeConverter<IList<String>?, String> rubric =
-      GeneratedColumn<String>(
-        'rubric',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-      ).withConverter<IList<String>?>($DriftQuizItemsTable.$converterrubricn);
   static const VerificationMeta _hlcMeta = const VerificationMeta('hlc');
   @override
   late final GeneratedColumn<String> hlc = GeneratedColumn<String>(
@@ -1349,20 +1286,14 @@ class $DriftQuizItemsTable extends DriftQuizItems
   );
   @override
   List<GeneratedColumn> get $columns => [
-    id,
     conceptId,
-    question,
-    answer,
-    interval,
-    nextReview,
-    lastReview,
     difficulty,
     stability,
     fsrsState,
     lapses,
-    predictedDifficulty,
+    lastReview,
+    nextReview,
     reviewCount,
-    rubric,
     hlc,
     isDeleted,
   ];
@@ -1370,19 +1301,14 @@ class $DriftQuizItemsTable extends DriftQuizItems
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'drift_quiz_items';
+  static const String $name = 'concept_schedules';
   @override
   VerificationContext validateIntegrity(
-    Insertable<DriftQuizItem> instance, {
+    Insertable<ConceptScheduleRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
     if (data.containsKey('concept_id')) {
       context.handle(
         _conceptIdMeta,
@@ -1391,29 +1317,37 @@ class $DriftQuizItemsTable extends DriftQuizItems
     } else if (isInserting) {
       context.missing(_conceptIdMeta);
     }
-    if (data.containsKey('question')) {
+    if (data.containsKey('difficulty')) {
       context.handle(
-        _questionMeta,
-        question.isAcceptableOrUnknown(data['question']!, _questionMeta),
+        _difficultyMeta,
+        difficulty.isAcceptableOrUnknown(data['difficulty']!, _difficultyMeta),
       );
     } else if (isInserting) {
-      context.missing(_questionMeta);
+      context.missing(_difficultyMeta);
     }
-    if (data.containsKey('answer')) {
+    if (data.containsKey('stability')) {
       context.handle(
-        _answerMeta,
-        answer.isAcceptableOrUnknown(data['answer']!, _answerMeta),
+        _stabilityMeta,
+        stability.isAcceptableOrUnknown(data['stability']!, _stabilityMeta),
       );
     } else if (isInserting) {
-      context.missing(_answerMeta);
+      context.missing(_stabilityMeta);
     }
-    if (data.containsKey('interval')) {
+    if (data.containsKey('lapses')) {
       context.handle(
-        _intervalMeta,
-        interval.isAcceptableOrUnknown(data['interval']!, _intervalMeta),
+        _lapsesMeta,
+        lapses.isAcceptableOrUnknown(data['lapses']!, _lapsesMeta),
       );
     } else if (isInserting) {
-      context.missing(_intervalMeta);
+      context.missing(_lapsesMeta);
+    }
+    if (data.containsKey('last_review')) {
+      context.handle(
+        _lastReviewMeta,
+        lastReview.isAcceptableOrUnknown(data['last_review']!, _lastReviewMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lastReviewMeta);
     }
     if (data.containsKey('next_review')) {
       context.handle(
@@ -1423,45 +1357,6 @@ class $DriftQuizItemsTable extends DriftQuizItems
     } else if (isInserting) {
       context.missing(_nextReviewMeta);
     }
-    if (data.containsKey('last_review')) {
-      context.handle(
-        _lastReviewMeta,
-        lastReview.isAcceptableOrUnknown(data['last_review']!, _lastReviewMeta),
-      );
-    }
-    if (data.containsKey('difficulty')) {
-      context.handle(
-        _difficultyMeta,
-        difficulty.isAcceptableOrUnknown(data['difficulty']!, _difficultyMeta),
-      );
-    }
-    if (data.containsKey('stability')) {
-      context.handle(
-        _stabilityMeta,
-        stability.isAcceptableOrUnknown(data['stability']!, _stabilityMeta),
-      );
-    }
-    if (data.containsKey('fsrs_state')) {
-      context.handle(
-        _fsrsStateMeta,
-        fsrsState.isAcceptableOrUnknown(data['fsrs_state']!, _fsrsStateMeta),
-      );
-    }
-    if (data.containsKey('lapses')) {
-      context.handle(
-        _lapsesMeta,
-        lapses.isAcceptableOrUnknown(data['lapses']!, _lapsesMeta),
-      );
-    }
-    if (data.containsKey('predicted_difficulty')) {
-      context.handle(
-        _predictedDifficultyMeta,
-        predictedDifficulty.isAcceptableOrUnknown(
-          data['predicted_difficulty']!,
-          _predictedDifficultyMeta,
-        ),
-      );
-    }
     if (data.containsKey('review_count')) {
       context.handle(
         _reviewCountMeta,
@@ -1470,6 +1365,8 @@ class $DriftQuizItemsTable extends DriftQuizItems
           _reviewCountMeta,
         ),
       );
+    } else if (isInserting) {
+      context.missing(_reviewCountMeta);
     }
     if (data.containsKey('hlc')) {
       context.handle(
@@ -1487,76 +1384,52 @@ class $DriftQuizItemsTable extends DriftQuizItems
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {id};
+  Set<GeneratedColumn> get $primaryKey => {conceptId};
   @override
-  DriftQuizItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+  ConceptScheduleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return DriftQuizItem(
-      id:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}id'],
-          )!,
+    return ConceptScheduleRow(
       conceptId:
           attachedDatabase.typeMapping.read(
             DriftSqlType.string,
             data['${effectivePrefix}concept_id'],
           )!,
-      question:
+      difficulty:
           attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}question'],
+            DriftSqlType.double,
+            data['${effectivePrefix}difficulty'],
           )!,
-      answer:
+      stability:
           attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}answer'],
+            DriftSqlType.double,
+            data['${effectivePrefix}stability'],
           )!,
-      interval:
+      fsrsState: $ConceptSchedulesTable.$converterfsrsState.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}fsrs_state'],
+        )!,
+      ),
+      lapses:
           attachedDatabase.typeMapping.read(
             DriftSqlType.int,
-            data['${effectivePrefix}interval'],
+            data['${effectivePrefix}lapses'],
+          )!,
+      lastReview:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}last_review'],
           )!,
       nextReview:
           attachedDatabase.typeMapping.read(
             DriftSqlType.string,
             data['${effectivePrefix}next_review'],
           )!,
-      lastReview: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}last_review'],
-      ),
-      difficulty: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}difficulty'],
-      ),
-      stability: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}stability'],
-      ),
-      fsrsState: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}fsrs_state'],
-      ),
-      lapses: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}lapses'],
-      ),
-      predictedDifficulty: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}predicted_difficulty'],
-      ),
       reviewCount:
           attachedDatabase.typeMapping.read(
             DriftSqlType.int,
             data['${effectivePrefix}review_count'],
           )!,
-      rubric: $DriftQuizItemsTable.$converterrubricn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}rubric'],
-        ),
-      ),
       hlc:
           attachedDatabase.typeMapping.read(
             DriftSqlType.string,
@@ -1571,149 +1444,87 @@ class $DriftQuizItemsTable extends DriftQuizItems
   }
 
   @override
-  $DriftQuizItemsTable createAlias(String alias) {
-    return $DriftQuizItemsTable(attachedDatabase, alias);
+  $ConceptSchedulesTable createAlias(String alias) {
+    return $ConceptSchedulesTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<IList<String>, String> $converterrubric =
-      const IListStringConverter();
-  static TypeConverter<IList<String>?, String?> $converterrubricn =
-      NullAwareTypeConverter.wrap($converterrubric);
+  static TypeConverter<FsrsState, int> $converterfsrsState =
+      const FsrsStateConverter();
 }
 
-class DriftQuizItem extends DataClass implements Insertable<DriftQuizItem> {
-  final String id;
+class ConceptScheduleRow extends DataClass
+    implements Insertable<ConceptScheduleRow> {
   final String conceptId;
-  final String question;
-  final String answer;
-  final int interval;
+  final double difficulty;
+  final double stability;
+  final FsrsState fsrsState;
+  final int lapses;
+  final String lastReview;
   final String nextReview;
-  final String? lastReview;
-  final double? difficulty;
-  final double? stability;
-  final int? fsrsState;
-  final int? lapses;
-  final double? predictedDifficulty;
   final int reviewCount;
-  final IList<String>? rubric;
   final String hlc;
   final bool isDeleted;
-  const DriftQuizItem({
-    required this.id,
+  const ConceptScheduleRow({
     required this.conceptId,
-    required this.question,
-    required this.answer,
-    required this.interval,
+    required this.difficulty,
+    required this.stability,
+    required this.fsrsState,
+    required this.lapses,
+    required this.lastReview,
     required this.nextReview,
-    this.lastReview,
-    this.difficulty,
-    this.stability,
-    this.fsrsState,
-    this.lapses,
-    this.predictedDifficulty,
     required this.reviewCount,
-    this.rubric,
     required this.hlc,
     required this.isDeleted,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
     map['concept_id'] = Variable<String>(conceptId);
-    map['question'] = Variable<String>(question);
-    map['answer'] = Variable<String>(answer);
-    map['interval'] = Variable<int>(interval);
-    map['next_review'] = Variable<String>(nextReview);
-    if (!nullToAbsent || lastReview != null) {
-      map['last_review'] = Variable<String>(lastReview);
-    }
-    if (!nullToAbsent || difficulty != null) {
-      map['difficulty'] = Variable<double>(difficulty);
-    }
-    if (!nullToAbsent || stability != null) {
-      map['stability'] = Variable<double>(stability);
-    }
-    if (!nullToAbsent || fsrsState != null) {
-      map['fsrs_state'] = Variable<int>(fsrsState);
-    }
-    if (!nullToAbsent || lapses != null) {
-      map['lapses'] = Variable<int>(lapses);
-    }
-    if (!nullToAbsent || predictedDifficulty != null) {
-      map['predicted_difficulty'] = Variable<double>(predictedDifficulty);
-    }
-    map['review_count'] = Variable<int>(reviewCount);
-    if (!nullToAbsent || rubric != null) {
-      map['rubric'] = Variable<String>(
-        $DriftQuizItemsTable.$converterrubricn.toSql(rubric),
+    map['difficulty'] = Variable<double>(difficulty);
+    map['stability'] = Variable<double>(stability);
+    {
+      map['fsrs_state'] = Variable<int>(
+        $ConceptSchedulesTable.$converterfsrsState.toSql(fsrsState),
       );
     }
+    map['lapses'] = Variable<int>(lapses);
+    map['last_review'] = Variable<String>(lastReview);
+    map['next_review'] = Variable<String>(nextReview);
+    map['review_count'] = Variable<int>(reviewCount);
     map['hlc'] = Variable<String>(hlc);
     map['is_deleted'] = Variable<bool>(isDeleted);
     return map;
   }
 
-  DriftQuizItemsCompanion toCompanion(bool nullToAbsent) {
-    return DriftQuizItemsCompanion(
-      id: Value(id),
+  ConceptSchedulesCompanion toCompanion(bool nullToAbsent) {
+    return ConceptSchedulesCompanion(
       conceptId: Value(conceptId),
-      question: Value(question),
-      answer: Value(answer),
-      interval: Value(interval),
+      difficulty: Value(difficulty),
+      stability: Value(stability),
+      fsrsState: Value(fsrsState),
+      lapses: Value(lapses),
+      lastReview: Value(lastReview),
       nextReview: Value(nextReview),
-      lastReview:
-          lastReview == null && nullToAbsent
-              ? const Value.absent()
-              : Value(lastReview),
-      difficulty:
-          difficulty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(difficulty),
-      stability:
-          stability == null && nullToAbsent
-              ? const Value.absent()
-              : Value(stability),
-      fsrsState:
-          fsrsState == null && nullToAbsent
-              ? const Value.absent()
-              : Value(fsrsState),
-      lapses:
-          lapses == null && nullToAbsent ? const Value.absent() : Value(lapses),
-      predictedDifficulty:
-          predictedDifficulty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(predictedDifficulty),
       reviewCount: Value(reviewCount),
-      rubric:
-          rubric == null && nullToAbsent ? const Value.absent() : Value(rubric),
       hlc: Value(hlc),
       isDeleted: Value(isDeleted),
     );
   }
 
-  factory DriftQuizItem.fromJson(
+  factory ConceptScheduleRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return DriftQuizItem(
-      id: serializer.fromJson<String>(json['id']),
+    return ConceptScheduleRow(
       conceptId: serializer.fromJson<String>(json['conceptId']),
-      question: serializer.fromJson<String>(json['question']),
-      answer: serializer.fromJson<String>(json['answer']),
-      interval: serializer.fromJson<int>(json['interval']),
+      difficulty: serializer.fromJson<double>(json['difficulty']),
+      stability: serializer.fromJson<double>(json['stability']),
+      fsrsState: serializer.fromJson<FsrsState>(json['fsrsState']),
+      lapses: serializer.fromJson<int>(json['lapses']),
+      lastReview: serializer.fromJson<String>(json['lastReview']),
       nextReview: serializer.fromJson<String>(json['nextReview']),
-      lastReview: serializer.fromJson<String?>(json['lastReview']),
-      difficulty: serializer.fromJson<double?>(json['difficulty']),
-      stability: serializer.fromJson<double?>(json['stability']),
-      fsrsState: serializer.fromJson<int?>(json['fsrsState']),
-      lapses: serializer.fromJson<int?>(json['lapses']),
-      predictedDifficulty: serializer.fromJson<double?>(
-        json['predictedDifficulty'],
-      ),
       reviewCount: serializer.fromJson<int>(json['reviewCount']),
-      rubric: serializer.fromJson<IList<String>?>(json['rubric']),
       hlc: serializer.fromJson<String>(json['hlc']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
     );
@@ -1722,86 +1533,56 @@ class DriftQuizItem extends DataClass implements Insertable<DriftQuizItem> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
       'conceptId': serializer.toJson<String>(conceptId),
-      'question': serializer.toJson<String>(question),
-      'answer': serializer.toJson<String>(answer),
-      'interval': serializer.toJson<int>(interval),
+      'difficulty': serializer.toJson<double>(difficulty),
+      'stability': serializer.toJson<double>(stability),
+      'fsrsState': serializer.toJson<FsrsState>(fsrsState),
+      'lapses': serializer.toJson<int>(lapses),
+      'lastReview': serializer.toJson<String>(lastReview),
       'nextReview': serializer.toJson<String>(nextReview),
-      'lastReview': serializer.toJson<String?>(lastReview),
-      'difficulty': serializer.toJson<double?>(difficulty),
-      'stability': serializer.toJson<double?>(stability),
-      'fsrsState': serializer.toJson<int?>(fsrsState),
-      'lapses': serializer.toJson<int?>(lapses),
-      'predictedDifficulty': serializer.toJson<double?>(predictedDifficulty),
       'reviewCount': serializer.toJson<int>(reviewCount),
-      'rubric': serializer.toJson<IList<String>?>(rubric),
       'hlc': serializer.toJson<String>(hlc),
       'isDeleted': serializer.toJson<bool>(isDeleted),
     };
   }
 
-  DriftQuizItem copyWith({
-    String? id,
+  ConceptScheduleRow copyWith({
     String? conceptId,
-    String? question,
-    String? answer,
-    int? interval,
+    double? difficulty,
+    double? stability,
+    FsrsState? fsrsState,
+    int? lapses,
+    String? lastReview,
     String? nextReview,
-    Value<String?> lastReview = const Value.absent(),
-    Value<double?> difficulty = const Value.absent(),
-    Value<double?> stability = const Value.absent(),
-    Value<int?> fsrsState = const Value.absent(),
-    Value<int?> lapses = const Value.absent(),
-    Value<double?> predictedDifficulty = const Value.absent(),
     int? reviewCount,
-    Value<IList<String>?> rubric = const Value.absent(),
     String? hlc,
     bool? isDeleted,
-  }) => DriftQuizItem(
-    id: id ?? this.id,
+  }) => ConceptScheduleRow(
     conceptId: conceptId ?? this.conceptId,
-    question: question ?? this.question,
-    answer: answer ?? this.answer,
-    interval: interval ?? this.interval,
+    difficulty: difficulty ?? this.difficulty,
+    stability: stability ?? this.stability,
+    fsrsState: fsrsState ?? this.fsrsState,
+    lapses: lapses ?? this.lapses,
+    lastReview: lastReview ?? this.lastReview,
     nextReview: nextReview ?? this.nextReview,
-    lastReview: lastReview.present ? lastReview.value : this.lastReview,
-    difficulty: difficulty.present ? difficulty.value : this.difficulty,
-    stability: stability.present ? stability.value : this.stability,
-    fsrsState: fsrsState.present ? fsrsState.value : this.fsrsState,
-    lapses: lapses.present ? lapses.value : this.lapses,
-    predictedDifficulty:
-        predictedDifficulty.present
-            ? predictedDifficulty.value
-            : this.predictedDifficulty,
     reviewCount: reviewCount ?? this.reviewCount,
-    rubric: rubric.present ? rubric.value : this.rubric,
     hlc: hlc ?? this.hlc,
     isDeleted: isDeleted ?? this.isDeleted,
   );
-  DriftQuizItem copyWithCompanion(DriftQuizItemsCompanion data) {
-    return DriftQuizItem(
-      id: data.id.present ? data.id.value : this.id,
+  ConceptScheduleRow copyWithCompanion(ConceptSchedulesCompanion data) {
+    return ConceptScheduleRow(
       conceptId: data.conceptId.present ? data.conceptId.value : this.conceptId,
-      question: data.question.present ? data.question.value : this.question,
-      answer: data.answer.present ? data.answer.value : this.answer,
-      interval: data.interval.present ? data.interval.value : this.interval,
-      nextReview:
-          data.nextReview.present ? data.nextReview.value : this.nextReview,
-      lastReview:
-          data.lastReview.present ? data.lastReview.value : this.lastReview,
       difficulty:
           data.difficulty.present ? data.difficulty.value : this.difficulty,
       stability: data.stability.present ? data.stability.value : this.stability,
       fsrsState: data.fsrsState.present ? data.fsrsState.value : this.fsrsState,
       lapses: data.lapses.present ? data.lapses.value : this.lapses,
-      predictedDifficulty:
-          data.predictedDifficulty.present
-              ? data.predictedDifficulty.value
-              : this.predictedDifficulty,
+      lastReview:
+          data.lastReview.present ? data.lastReview.value : this.lastReview,
+      nextReview:
+          data.nextReview.present ? data.nextReview.value : this.nextReview,
       reviewCount:
           data.reviewCount.present ? data.reviewCount.value : this.reviewCount,
-      rubric: data.rubric.present ? data.rubric.value : this.rubric,
       hlc: data.hlc.present ? data.hlc.value : this.hlc,
       isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
     );
@@ -1809,21 +1590,15 @@ class DriftQuizItem extends DataClass implements Insertable<DriftQuizItem> {
 
   @override
   String toString() {
-    return (StringBuffer('DriftQuizItem(')
-          ..write('id: $id, ')
+    return (StringBuffer('ConceptScheduleRow(')
           ..write('conceptId: $conceptId, ')
-          ..write('question: $question, ')
-          ..write('answer: $answer, ')
-          ..write('interval: $interval, ')
-          ..write('nextReview: $nextReview, ')
-          ..write('lastReview: $lastReview, ')
           ..write('difficulty: $difficulty, ')
           ..write('stability: $stability, ')
           ..write('fsrsState: $fsrsState, ')
           ..write('lapses: $lapses, ')
-          ..write('predictedDifficulty: $predictedDifficulty, ')
+          ..write('lastReview: $lastReview, ')
+          ..write('nextReview: $nextReview, ')
           ..write('reviewCount: $reviewCount, ')
-          ..write('rubric: $rubric, ')
           ..write('hlc: $hlc, ')
           ..write('isDeleted: $isDeleted')
           ..write(')'))
@@ -1832,181 +1607,128 @@ class DriftQuizItem extends DataClass implements Insertable<DriftQuizItem> {
 
   @override
   int get hashCode => Object.hash(
-    id,
     conceptId,
-    question,
-    answer,
-    interval,
-    nextReview,
-    lastReview,
     difficulty,
     stability,
     fsrsState,
     lapses,
-    predictedDifficulty,
+    lastReview,
+    nextReview,
     reviewCount,
-    rubric,
     hlc,
     isDeleted,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is DriftQuizItem &&
-          other.id == this.id &&
+      (other is ConceptScheduleRow &&
           other.conceptId == this.conceptId &&
-          other.question == this.question &&
-          other.answer == this.answer &&
-          other.interval == this.interval &&
-          other.nextReview == this.nextReview &&
-          other.lastReview == this.lastReview &&
           other.difficulty == this.difficulty &&
           other.stability == this.stability &&
           other.fsrsState == this.fsrsState &&
           other.lapses == this.lapses &&
-          other.predictedDifficulty == this.predictedDifficulty &&
+          other.lastReview == this.lastReview &&
+          other.nextReview == this.nextReview &&
           other.reviewCount == this.reviewCount &&
-          other.rubric == this.rubric &&
           other.hlc == this.hlc &&
           other.isDeleted == this.isDeleted);
 }
 
-class DriftQuizItemsCompanion extends UpdateCompanion<DriftQuizItem> {
-  final Value<String> id;
+class ConceptSchedulesCompanion extends UpdateCompanion<ConceptScheduleRow> {
   final Value<String> conceptId;
-  final Value<String> question;
-  final Value<String> answer;
-  final Value<int> interval;
+  final Value<double> difficulty;
+  final Value<double> stability;
+  final Value<FsrsState> fsrsState;
+  final Value<int> lapses;
+  final Value<String> lastReview;
   final Value<String> nextReview;
-  final Value<String?> lastReview;
-  final Value<double?> difficulty;
-  final Value<double?> stability;
-  final Value<int?> fsrsState;
-  final Value<int?> lapses;
-  final Value<double?> predictedDifficulty;
   final Value<int> reviewCount;
-  final Value<IList<String>?> rubric;
   final Value<String> hlc;
   final Value<bool> isDeleted;
   final Value<int> rowid;
-  const DriftQuizItemsCompanion({
-    this.id = const Value.absent(),
+  const ConceptSchedulesCompanion({
     this.conceptId = const Value.absent(),
-    this.question = const Value.absent(),
-    this.answer = const Value.absent(),
-    this.interval = const Value.absent(),
-    this.nextReview = const Value.absent(),
-    this.lastReview = const Value.absent(),
     this.difficulty = const Value.absent(),
     this.stability = const Value.absent(),
     this.fsrsState = const Value.absent(),
     this.lapses = const Value.absent(),
-    this.predictedDifficulty = const Value.absent(),
+    this.lastReview = const Value.absent(),
+    this.nextReview = const Value.absent(),
     this.reviewCount = const Value.absent(),
-    this.rubric = const Value.absent(),
     this.hlc = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  DriftQuizItemsCompanion.insert({
-    required String id,
+  ConceptSchedulesCompanion.insert({
     required String conceptId,
-    required String question,
-    required String answer,
-    required int interval,
+    required double difficulty,
+    required double stability,
+    required FsrsState fsrsState,
+    required int lapses,
+    required String lastReview,
     required String nextReview,
-    this.lastReview = const Value.absent(),
-    this.difficulty = const Value.absent(),
-    this.stability = const Value.absent(),
-    this.fsrsState = const Value.absent(),
-    this.lapses = const Value.absent(),
-    this.predictedDifficulty = const Value.absent(),
-    this.reviewCount = const Value.absent(),
-    this.rubric = const Value.absent(),
+    required int reviewCount,
     this.hlc = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       conceptId = Value(conceptId),
-       question = Value(question),
-       answer = Value(answer),
-       interval = Value(interval),
-       nextReview = Value(nextReview);
-  static Insertable<DriftQuizItem> custom({
-    Expression<String>? id,
+  }) : conceptId = Value(conceptId),
+       difficulty = Value(difficulty),
+       stability = Value(stability),
+       fsrsState = Value(fsrsState),
+       lapses = Value(lapses),
+       lastReview = Value(lastReview),
+       nextReview = Value(nextReview),
+       reviewCount = Value(reviewCount);
+  static Insertable<ConceptScheduleRow> custom({
     Expression<String>? conceptId,
-    Expression<String>? question,
-    Expression<String>? answer,
-    Expression<int>? interval,
-    Expression<String>? nextReview,
-    Expression<String>? lastReview,
     Expression<double>? difficulty,
     Expression<double>? stability,
     Expression<int>? fsrsState,
     Expression<int>? lapses,
-    Expression<double>? predictedDifficulty,
+    Expression<String>? lastReview,
+    Expression<String>? nextReview,
     Expression<int>? reviewCount,
-    Expression<String>? rubric,
     Expression<String>? hlc,
     Expression<bool>? isDeleted,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (id != null) 'id': id,
       if (conceptId != null) 'concept_id': conceptId,
-      if (question != null) 'question': question,
-      if (answer != null) 'answer': answer,
-      if (interval != null) 'interval': interval,
-      if (nextReview != null) 'next_review': nextReview,
-      if (lastReview != null) 'last_review': lastReview,
       if (difficulty != null) 'difficulty': difficulty,
       if (stability != null) 'stability': stability,
       if (fsrsState != null) 'fsrs_state': fsrsState,
       if (lapses != null) 'lapses': lapses,
-      if (predictedDifficulty != null)
-        'predicted_difficulty': predictedDifficulty,
+      if (lastReview != null) 'last_review': lastReview,
+      if (nextReview != null) 'next_review': nextReview,
       if (reviewCount != null) 'review_count': reviewCount,
-      if (rubric != null) 'rubric': rubric,
       if (hlc != null) 'hlc': hlc,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  DriftQuizItemsCompanion copyWith({
-    Value<String>? id,
+  ConceptSchedulesCompanion copyWith({
     Value<String>? conceptId,
-    Value<String>? question,
-    Value<String>? answer,
-    Value<int>? interval,
+    Value<double>? difficulty,
+    Value<double>? stability,
+    Value<FsrsState>? fsrsState,
+    Value<int>? lapses,
+    Value<String>? lastReview,
     Value<String>? nextReview,
-    Value<String?>? lastReview,
-    Value<double?>? difficulty,
-    Value<double?>? stability,
-    Value<int?>? fsrsState,
-    Value<int?>? lapses,
-    Value<double?>? predictedDifficulty,
     Value<int>? reviewCount,
-    Value<IList<String>?>? rubric,
     Value<String>? hlc,
     Value<bool>? isDeleted,
     Value<int>? rowid,
   }) {
-    return DriftQuizItemsCompanion(
-      id: id ?? this.id,
+    return ConceptSchedulesCompanion(
       conceptId: conceptId ?? this.conceptId,
-      question: question ?? this.question,
-      answer: answer ?? this.answer,
-      interval: interval ?? this.interval,
-      nextReview: nextReview ?? this.nextReview,
-      lastReview: lastReview ?? this.lastReview,
       difficulty: difficulty ?? this.difficulty,
       stability: stability ?? this.stability,
       fsrsState: fsrsState ?? this.fsrsState,
       lapses: lapses ?? this.lapses,
-      predictedDifficulty: predictedDifficulty ?? this.predictedDifficulty,
+      lastReview: lastReview ?? this.lastReview,
+      nextReview: nextReview ?? this.nextReview,
       reviewCount: reviewCount ?? this.reviewCount,
-      rubric: rubric ?? this.rubric,
       hlc: hlc ?? this.hlc,
       isDeleted: isDeleted ?? this.isDeleted,
       rowid: rowid ?? this.rowid,
@@ -2016,26 +1738,8 @@ class DriftQuizItemsCompanion extends UpdateCompanion<DriftQuizItem> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
     if (conceptId.present) {
       map['concept_id'] = Variable<String>(conceptId.value);
-    }
-    if (question.present) {
-      map['question'] = Variable<String>(question.value);
-    }
-    if (answer.present) {
-      map['answer'] = Variable<String>(answer.value);
-    }
-    if (interval.present) {
-      map['interval'] = Variable<int>(interval.value);
-    }
-    if (nextReview.present) {
-      map['next_review'] = Variable<String>(nextReview.value);
-    }
-    if (lastReview.present) {
-      map['last_review'] = Variable<String>(lastReview.value);
     }
     if (difficulty.present) {
       map['difficulty'] = Variable<double>(difficulty.value);
@@ -2044,21 +1748,21 @@ class DriftQuizItemsCompanion extends UpdateCompanion<DriftQuizItem> {
       map['stability'] = Variable<double>(stability.value);
     }
     if (fsrsState.present) {
-      map['fsrs_state'] = Variable<int>(fsrsState.value);
+      map['fsrs_state'] = Variable<int>(
+        $ConceptSchedulesTable.$converterfsrsState.toSql(fsrsState.value),
+      );
     }
     if (lapses.present) {
       map['lapses'] = Variable<int>(lapses.value);
     }
-    if (predictedDifficulty.present) {
-      map['predicted_difficulty'] = Variable<double>(predictedDifficulty.value);
+    if (lastReview.present) {
+      map['last_review'] = Variable<String>(lastReview.value);
+    }
+    if (nextReview.present) {
+      map['next_review'] = Variable<String>(nextReview.value);
     }
     if (reviewCount.present) {
       map['review_count'] = Variable<int>(reviewCount.value);
-    }
-    if (rubric.present) {
-      map['rubric'] = Variable<String>(
-        $DriftQuizItemsTable.$converterrubricn.toSql(rubric.value),
-      );
     }
     if (hlc.present) {
       map['hlc'] = Variable<String>(hlc.value);
@@ -2074,23 +1778,373 @@ class DriftQuizItemsCompanion extends UpdateCompanion<DriftQuizItem> {
 
   @override
   String toString() {
-    return (StringBuffer('DriftQuizItemsCompanion(')
-          ..write('id: $id, ')
+    return (StringBuffer('ConceptSchedulesCompanion(')
           ..write('conceptId: $conceptId, ')
-          ..write('question: $question, ')
-          ..write('answer: $answer, ')
-          ..write('interval: $interval, ')
-          ..write('nextReview: $nextReview, ')
-          ..write('lastReview: $lastReview, ')
           ..write('difficulty: $difficulty, ')
           ..write('stability: $stability, ')
           ..write('fsrsState: $fsrsState, ')
           ..write('lapses: $lapses, ')
-          ..write('predictedDifficulty: $predictedDifficulty, ')
+          ..write('lastReview: $lastReview, ')
+          ..write('nextReview: $nextReview, ')
           ..write('reviewCount: $reviewCount, ')
-          ..write('rubric: $rubric, ')
           ..write('hlc: $hlc, ')
           ..write('isDeleted: $isDeleted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ConceptMeetingsTable extends ConceptMeetings
+    with TableInfo<$ConceptMeetingsTable, ConceptMeetingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ConceptMeetingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conceptIdMeta = const VerificationMeta(
+    'conceptId',
+  );
+  @override
+  late final GeneratedColumn<String> conceptId = GeneratedColumn<String>(
+    'concept_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _metAtMeta = const VerificationMeta('metAt');
+  @override
+  late final GeneratedColumn<String> metAt = GeneratedColumn<String>(
+    'met_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ConceptMeetingKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ConceptMeetingKind>($ConceptMeetingsTable.$converterkind);
+  static const VerificationMeta _hlcMeta = const VerificationMeta('hlc');
+  @override
+  late final GeneratedColumn<String> hlc = GeneratedColumn<String>(
+    'hlc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, conceptId, metAt, kind, hlc];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'concept_meetings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ConceptMeetingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('concept_id')) {
+      context.handle(
+        _conceptIdMeta,
+        conceptId.isAcceptableOrUnknown(data['concept_id']!, _conceptIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_conceptIdMeta);
+    }
+    if (data.containsKey('met_at')) {
+      context.handle(
+        _metAtMeta,
+        metAt.isAcceptableOrUnknown(data['met_at']!, _metAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_metAtMeta);
+    }
+    if (data.containsKey('hlc')) {
+      context.handle(
+        _hlcMeta,
+        hlc.isAcceptableOrUnknown(data['hlc']!, _hlcMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ConceptMeetingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConceptMeetingRow(
+      id:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}id'],
+          )!,
+      conceptId:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}concept_id'],
+          )!,
+      metAt:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}met_at'],
+          )!,
+      kind: $ConceptMeetingsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      hlc:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}hlc'],
+          )!,
+    );
+  }
+
+  @override
+  $ConceptMeetingsTable createAlias(String alias) {
+    return $ConceptMeetingsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<ConceptMeetingKind, String> $converterkind =
+      const ConceptMeetingKindConverter();
+}
+
+class ConceptMeetingRow extends DataClass
+    implements Insertable<ConceptMeetingRow> {
+  final String id;
+  final String conceptId;
+  final String metAt;
+  final ConceptMeetingKind kind;
+  final String hlc;
+  const ConceptMeetingRow({
+    required this.id,
+    required this.conceptId,
+    required this.metAt,
+    required this.kind,
+    required this.hlc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['concept_id'] = Variable<String>(conceptId);
+    map['met_at'] = Variable<String>(metAt);
+    {
+      map['kind'] = Variable<String>(
+        $ConceptMeetingsTable.$converterkind.toSql(kind),
+      );
+    }
+    map['hlc'] = Variable<String>(hlc);
+    return map;
+  }
+
+  ConceptMeetingsCompanion toCompanion(bool nullToAbsent) {
+    return ConceptMeetingsCompanion(
+      id: Value(id),
+      conceptId: Value(conceptId),
+      metAt: Value(metAt),
+      kind: Value(kind),
+      hlc: Value(hlc),
+    );
+  }
+
+  factory ConceptMeetingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConceptMeetingRow(
+      id: serializer.fromJson<String>(json['id']),
+      conceptId: serializer.fromJson<String>(json['conceptId']),
+      metAt: serializer.fromJson<String>(json['metAt']),
+      kind: serializer.fromJson<ConceptMeetingKind>(json['kind']),
+      hlc: serializer.fromJson<String>(json['hlc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'conceptId': serializer.toJson<String>(conceptId),
+      'metAt': serializer.toJson<String>(metAt),
+      'kind': serializer.toJson<ConceptMeetingKind>(kind),
+      'hlc': serializer.toJson<String>(hlc),
+    };
+  }
+
+  ConceptMeetingRow copyWith({
+    String? id,
+    String? conceptId,
+    String? metAt,
+    ConceptMeetingKind? kind,
+    String? hlc,
+  }) => ConceptMeetingRow(
+    id: id ?? this.id,
+    conceptId: conceptId ?? this.conceptId,
+    metAt: metAt ?? this.metAt,
+    kind: kind ?? this.kind,
+    hlc: hlc ?? this.hlc,
+  );
+  ConceptMeetingRow copyWithCompanion(ConceptMeetingsCompanion data) {
+    return ConceptMeetingRow(
+      id: data.id.present ? data.id.value : this.id,
+      conceptId: data.conceptId.present ? data.conceptId.value : this.conceptId,
+      metAt: data.metAt.present ? data.metAt.value : this.metAt,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      hlc: data.hlc.present ? data.hlc.value : this.hlc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConceptMeetingRow(')
+          ..write('id: $id, ')
+          ..write('conceptId: $conceptId, ')
+          ..write('metAt: $metAt, ')
+          ..write('kind: $kind, ')
+          ..write('hlc: $hlc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, conceptId, metAt, kind, hlc);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConceptMeetingRow &&
+          other.id == this.id &&
+          other.conceptId == this.conceptId &&
+          other.metAt == this.metAt &&
+          other.kind == this.kind &&
+          other.hlc == this.hlc);
+}
+
+class ConceptMeetingsCompanion extends UpdateCompanion<ConceptMeetingRow> {
+  final Value<String> id;
+  final Value<String> conceptId;
+  final Value<String> metAt;
+  final Value<ConceptMeetingKind> kind;
+  final Value<String> hlc;
+  final Value<int> rowid;
+  const ConceptMeetingsCompanion({
+    this.id = const Value.absent(),
+    this.conceptId = const Value.absent(),
+    this.metAt = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.hlc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ConceptMeetingsCompanion.insert({
+    required String id,
+    required String conceptId,
+    required String metAt,
+    required ConceptMeetingKind kind,
+    this.hlc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       conceptId = Value(conceptId),
+       metAt = Value(metAt),
+       kind = Value(kind);
+  static Insertable<ConceptMeetingRow> custom({
+    Expression<String>? id,
+    Expression<String>? conceptId,
+    Expression<String>? metAt,
+    Expression<String>? kind,
+    Expression<String>? hlc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (conceptId != null) 'concept_id': conceptId,
+      if (metAt != null) 'met_at': metAt,
+      if (kind != null) 'kind': kind,
+      if (hlc != null) 'hlc': hlc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ConceptMeetingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? conceptId,
+    Value<String>? metAt,
+    Value<ConceptMeetingKind>? kind,
+    Value<String>? hlc,
+    Value<int>? rowid,
+  }) {
+    return ConceptMeetingsCompanion(
+      id: id ?? this.id,
+      conceptId: conceptId ?? this.conceptId,
+      metAt: metAt ?? this.metAt,
+      kind: kind ?? this.kind,
+      hlc: hlc ?? this.hlc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (conceptId.present) {
+      map['concept_id'] = Variable<String>(conceptId.value);
+    }
+    if (metAt.present) {
+      map['met_at'] = Variable<String>(metAt.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $ConceptMeetingsTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (hlc.present) {
+      map['hlc'] = Variable<String>(hlc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConceptMeetingsCompanion(')
+          ..write('id: $id, ')
+          ..write('conceptId: $conceptId, ')
+          ..write('metAt: $metAt, ')
+          ..write('kind: $kind, ')
+          ..write('hlc: $hlc, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3771,7 +3825,12 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
   late final $DriftConceptsTable driftConcepts = $DriftConceptsTable(this);
   late final $DriftRelationshipsTable driftRelationships =
       $DriftRelationshipsTable(this);
-  late final $DriftQuizItemsTable driftQuizItems = $DriftQuizItemsTable(this);
+  late final $ConceptSchedulesTable conceptSchedules = $ConceptSchedulesTable(
+    this,
+  );
+  late final $ConceptMeetingsTable conceptMeetings = $ConceptMeetingsTable(
+    this,
+  );
   late final $DriftDocumentsTable driftDocuments = $DriftDocumentsTable(this);
   late final $DriftTopicsTable driftTopics = $DriftTopicsTable(this);
   late final $DriftTopicDocumentsTable driftTopicDocuments =
@@ -3798,17 +3857,21 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
     'idx_drift_relationships_hlc',
     'CREATE INDEX idx_drift_relationships_hlc ON drift_relationships (hlc)',
   );
-  late final Index idxQuizItemsConcept = Index(
-    'idx_quiz_items_concept',
-    'CREATE INDEX idx_quiz_items_concept ON drift_quiz_items (concept_id)',
+  late final Index idxConceptSchedulesNextReview = Index(
+    'idx_concept_schedules_next_review',
+    'CREATE INDEX idx_concept_schedules_next_review ON concept_schedules (next_review)',
   );
-  late final Index idxQuizItemsNextReview = Index(
-    'idx_quiz_items_next_review',
-    'CREATE INDEX idx_quiz_items_next_review ON drift_quiz_items (next_review)',
+  late final Index idxConceptSchedulesHlc = Index(
+    'idx_concept_schedules_hlc',
+    'CREATE INDEX idx_concept_schedules_hlc ON concept_schedules (hlc)',
   );
-  late final Index idxDriftQuizItemsHlc = Index(
-    'idx_drift_quiz_items_hlc',
-    'CREATE INDEX idx_drift_quiz_items_hlc ON drift_quiz_items (hlc)',
+  late final Index idxConceptMeetingsConcept = Index(
+    'idx_concept_meetings_concept',
+    'CREATE INDEX idx_concept_meetings_concept ON concept_meetings (concept_id)',
+  );
+  late final Index idxConceptMeetingsHlc = Index(
+    'idx_concept_meetings_hlc',
+    'CREATE INDEX idx_concept_meetings_hlc ON concept_meetings (hlc)',
   );
   late final Index idxDriftDocumentsHlc = Index(
     'idx_drift_documents_hlc',
@@ -3829,7 +3892,8 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     driftConcepts,
     driftRelationships,
-    driftQuizItems,
+    conceptSchedules,
+    conceptMeetings,
     driftDocuments,
     driftTopics,
     driftTopicDocuments,
@@ -3839,9 +3903,10 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
     idxRelationshipsFrom,
     idxRelationshipsTo,
     idxDriftRelationshipsHlc,
-    idxQuizItemsConcept,
-    idxQuizItemsNextReview,
-    idxDriftQuizItemsHlc,
+    idxConceptSchedulesNextReview,
+    idxConceptSchedulesHlc,
+    idxConceptMeetingsConcept,
+    idxConceptMeetingsHlc,
     idxDriftDocumentsHlc,
     idxDriftTopicsHlc,
     idxDriftTopicDocumentsHlc,
@@ -4469,88 +4534,46 @@ typedef $$DriftRelationshipsTableProcessedTableManager =
       DriftRelationship,
       PrefetchHooks Function()
     >;
-typedef $$DriftQuizItemsTableCreateCompanionBuilder =
-    DriftQuizItemsCompanion Function({
-      required String id,
+typedef $$ConceptSchedulesTableCreateCompanionBuilder =
+    ConceptSchedulesCompanion Function({
       required String conceptId,
-      required String question,
-      required String answer,
-      required int interval,
+      required double difficulty,
+      required double stability,
+      required FsrsState fsrsState,
+      required int lapses,
+      required String lastReview,
       required String nextReview,
-      Value<String?> lastReview,
-      Value<double?> difficulty,
-      Value<double?> stability,
-      Value<int?> fsrsState,
-      Value<int?> lapses,
-      Value<double?> predictedDifficulty,
-      Value<int> reviewCount,
-      Value<IList<String>?> rubric,
+      required int reviewCount,
       Value<String> hlc,
       Value<bool> isDeleted,
       Value<int> rowid,
     });
-typedef $$DriftQuizItemsTableUpdateCompanionBuilder =
-    DriftQuizItemsCompanion Function({
-      Value<String> id,
+typedef $$ConceptSchedulesTableUpdateCompanionBuilder =
+    ConceptSchedulesCompanion Function({
       Value<String> conceptId,
-      Value<String> question,
-      Value<String> answer,
-      Value<int> interval,
+      Value<double> difficulty,
+      Value<double> stability,
+      Value<FsrsState> fsrsState,
+      Value<int> lapses,
+      Value<String> lastReview,
       Value<String> nextReview,
-      Value<String?> lastReview,
-      Value<double?> difficulty,
-      Value<double?> stability,
-      Value<int?> fsrsState,
-      Value<int?> lapses,
-      Value<double?> predictedDifficulty,
       Value<int> reviewCount,
-      Value<IList<String>?> rubric,
       Value<String> hlc,
       Value<bool> isDeleted,
       Value<int> rowid,
     });
 
-class $$DriftQuizItemsTableFilterComposer
-    extends Composer<_$EngramDatabase, $DriftQuizItemsTable> {
-  $$DriftQuizItemsTableFilterComposer({
+class $$ConceptSchedulesTableFilterComposer
+    extends Composer<_$EngramDatabase, $ConceptSchedulesTable> {
+  $$ConceptSchedulesTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<String> get conceptId => $composableBuilder(
     column: $table.conceptId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get question => $composableBuilder(
-    column: $table.question,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get answer => $composableBuilder(
-    column: $table.answer,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get interval => $composableBuilder(
-    column: $table.interval,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get nextReview => $composableBuilder(
-    column: $table.nextReview,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get lastReview => $composableBuilder(
-    column: $table.lastReview,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4564,30 +4587,30 @@ class $$DriftQuizItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get fsrsState => $composableBuilder(
-    column: $table.fsrsState,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<FsrsState, FsrsState, int> get fsrsState =>
+      $composableBuilder(
+        column: $table.fsrsState,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<int> get lapses => $composableBuilder(
     column: $table.lapses,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<double> get predictedDifficulty => $composableBuilder(
-    column: $table.predictedDifficulty,
+  ColumnFilters<String> get lastReview => $composableBuilder(
+    column: $table.lastReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nextReview => $composableBuilder(
+    column: $table.nextReview,
     builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<int> get reviewCount => $composableBuilder(
     column: $table.reviewCount,
     builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<IList<String>?, IList<String>, String>
-  get rubric => $composableBuilder(
-    column: $table.rubric,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<String> get hlc => $composableBuilder(
@@ -4601,47 +4624,17 @@ class $$DriftQuizItemsTableFilterComposer
   );
 }
 
-class $$DriftQuizItemsTableOrderingComposer
-    extends Composer<_$EngramDatabase, $DriftQuizItemsTable> {
-  $$DriftQuizItemsTableOrderingComposer({
+class $$ConceptSchedulesTableOrderingComposer
+    extends Composer<_$EngramDatabase, $ConceptSchedulesTable> {
+  $$ConceptSchedulesTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get conceptId => $composableBuilder(
     column: $table.conceptId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get question => $composableBuilder(
-    column: $table.question,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get answer => $composableBuilder(
-    column: $table.answer,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get interval => $composableBuilder(
-    column: $table.interval,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get nextReview => $composableBuilder(
-    column: $table.nextReview,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get lastReview => $composableBuilder(
-    column: $table.lastReview,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4665,18 +4658,18 @@ class $$DriftQuizItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<double> get predictedDifficulty => $composableBuilder(
-    column: $table.predictedDifficulty,
+  ColumnOrderings<String> get lastReview => $composableBuilder(
+    column: $table.lastReview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nextReview => $composableBuilder(
+    column: $table.nextReview,
     builder: (column) => ColumnOrderings(column),
   );
 
   ColumnOrderings<int> get reviewCount => $composableBuilder(
     column: $table.reviewCount,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get rubric => $composableBuilder(
-    column: $table.rubric,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4691,9 +4684,284 @@ class $$DriftQuizItemsTableOrderingComposer
   );
 }
 
-class $$DriftQuizItemsTableAnnotationComposer
-    extends Composer<_$EngramDatabase, $DriftQuizItemsTable> {
-  $$DriftQuizItemsTableAnnotationComposer({
+class $$ConceptSchedulesTableAnnotationComposer
+    extends Composer<_$EngramDatabase, $ConceptSchedulesTable> {
+  $$ConceptSchedulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get conceptId =>
+      $composableBuilder(column: $table.conceptId, builder: (column) => column);
+
+  GeneratedColumn<double> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get stability =>
+      $composableBuilder(column: $table.stability, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<FsrsState, int> get fsrsState =>
+      $composableBuilder(column: $table.fsrsState, builder: (column) => column);
+
+  GeneratedColumn<int> get lapses =>
+      $composableBuilder(column: $table.lapses, builder: (column) => column);
+
+  GeneratedColumn<String> get lastReview => $composableBuilder(
+    column: $table.lastReview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get nextReview => $composableBuilder(
+    column: $table.nextReview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reviewCount => $composableBuilder(
+    column: $table.reviewCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get hlc =>
+      $composableBuilder(column: $table.hlc, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+}
+
+class $$ConceptSchedulesTableTableManager
+    extends
+        RootTableManager<
+          _$EngramDatabase,
+          $ConceptSchedulesTable,
+          ConceptScheduleRow,
+          $$ConceptSchedulesTableFilterComposer,
+          $$ConceptSchedulesTableOrderingComposer,
+          $$ConceptSchedulesTableAnnotationComposer,
+          $$ConceptSchedulesTableCreateCompanionBuilder,
+          $$ConceptSchedulesTableUpdateCompanionBuilder,
+          (
+            ConceptScheduleRow,
+            BaseReferences<
+              _$EngramDatabase,
+              $ConceptSchedulesTable,
+              ConceptScheduleRow
+            >,
+          ),
+          ConceptScheduleRow,
+          PrefetchHooks Function()
+        > {
+  $$ConceptSchedulesTableTableManager(
+    _$EngramDatabase db,
+    $ConceptSchedulesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer:
+              () =>
+                  $$ConceptSchedulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer:
+              () => $$ConceptSchedulesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer:
+              () => $$ConceptSchedulesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> conceptId = const Value.absent(),
+                Value<double> difficulty = const Value.absent(),
+                Value<double> stability = const Value.absent(),
+                Value<FsrsState> fsrsState = const Value.absent(),
+                Value<int> lapses = const Value.absent(),
+                Value<String> lastReview = const Value.absent(),
+                Value<String> nextReview = const Value.absent(),
+                Value<int> reviewCount = const Value.absent(),
+                Value<String> hlc = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ConceptSchedulesCompanion(
+                conceptId: conceptId,
+                difficulty: difficulty,
+                stability: stability,
+                fsrsState: fsrsState,
+                lapses: lapses,
+                lastReview: lastReview,
+                nextReview: nextReview,
+                reviewCount: reviewCount,
+                hlc: hlc,
+                isDeleted: isDeleted,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String conceptId,
+                required double difficulty,
+                required double stability,
+                required FsrsState fsrsState,
+                required int lapses,
+                required String lastReview,
+                required String nextReview,
+                required int reviewCount,
+                Value<String> hlc = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ConceptSchedulesCompanion.insert(
+                conceptId: conceptId,
+                difficulty: difficulty,
+                stability: stability,
+                fsrsState: fsrsState,
+                lapses: lapses,
+                lastReview: lastReview,
+                nextReview: nextReview,
+                reviewCount: reviewCount,
+                hlc: hlc,
+                isDeleted: isDeleted,
+                rowid: rowid,
+              ),
+          withReferenceMapper:
+              (p0) =>
+                  p0
+                      .map(
+                        (e) => (
+                          e.readTable<
+                            $ConceptSchedulesTable,
+                            ConceptScheduleRow
+                          >(table),
+                          BaseReferences<
+                            _$EngramDatabase,
+                            $ConceptSchedulesTable,
+                            ConceptScheduleRow
+                          >(db, table, e),
+                        ),
+                      )
+                      .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ConceptSchedulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$EngramDatabase,
+      $ConceptSchedulesTable,
+      ConceptScheduleRow,
+      $$ConceptSchedulesTableFilterComposer,
+      $$ConceptSchedulesTableOrderingComposer,
+      $$ConceptSchedulesTableAnnotationComposer,
+      $$ConceptSchedulesTableCreateCompanionBuilder,
+      $$ConceptSchedulesTableUpdateCompanionBuilder,
+      (
+        ConceptScheduleRow,
+        BaseReferences<
+          _$EngramDatabase,
+          $ConceptSchedulesTable,
+          ConceptScheduleRow
+        >,
+      ),
+      ConceptScheduleRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ConceptMeetingsTableCreateCompanionBuilder =
+    ConceptMeetingsCompanion Function({
+      required String id,
+      required String conceptId,
+      required String metAt,
+      required ConceptMeetingKind kind,
+      Value<String> hlc,
+      Value<int> rowid,
+    });
+typedef $$ConceptMeetingsTableUpdateCompanionBuilder =
+    ConceptMeetingsCompanion Function({
+      Value<String> id,
+      Value<String> conceptId,
+      Value<String> metAt,
+      Value<ConceptMeetingKind> kind,
+      Value<String> hlc,
+      Value<int> rowid,
+    });
+
+class $$ConceptMeetingsTableFilterComposer
+    extends Composer<_$EngramDatabase, $ConceptMeetingsTable> {
+  $$ConceptMeetingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conceptId => $composableBuilder(
+    column: $table.conceptId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metAt => $composableBuilder(
+    column: $table.metAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ConceptMeetingKind, ConceptMeetingKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ConceptMeetingsTableOrderingComposer
+    extends Composer<_$EngramDatabase, $ConceptMeetingsTable> {
+  $$ConceptMeetingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conceptId => $composableBuilder(
+    column: $table.conceptId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metAt => $composableBuilder(
+    column: $table.metAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ConceptMeetingsTableAnnotationComposer
+    extends Composer<_$EngramDatabase, $ConceptMeetingsTable> {
+  $$ConceptMeetingsTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -4706,95 +4974,55 @@ class $$DriftQuizItemsTableAnnotationComposer
   GeneratedColumn<String> get conceptId =>
       $composableBuilder(column: $table.conceptId, builder: (column) => column);
 
-  GeneratedColumn<String> get question =>
-      $composableBuilder(column: $table.question, builder: (column) => column);
+  GeneratedColumn<String> get metAt =>
+      $composableBuilder(column: $table.metAt, builder: (column) => column);
 
-  GeneratedColumn<String> get answer =>
-      $composableBuilder(column: $table.answer, builder: (column) => column);
-
-  GeneratedColumn<int> get interval =>
-      $composableBuilder(column: $table.interval, builder: (column) => column);
-
-  GeneratedColumn<String> get nextReview => $composableBuilder(
-    column: $table.nextReview,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get lastReview => $composableBuilder(
-    column: $table.lastReview,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<double> get difficulty => $composableBuilder(
-    column: $table.difficulty,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<double> get stability =>
-      $composableBuilder(column: $table.stability, builder: (column) => column);
-
-  GeneratedColumn<int> get fsrsState =>
-      $composableBuilder(column: $table.fsrsState, builder: (column) => column);
-
-  GeneratedColumn<int> get lapses =>
-      $composableBuilder(column: $table.lapses, builder: (column) => column);
-
-  GeneratedColumn<double> get predictedDifficulty => $composableBuilder(
-    column: $table.predictedDifficulty,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get reviewCount => $composableBuilder(
-    column: $table.reviewCount,
-    builder: (column) => column,
-  );
-
-  GeneratedColumnWithTypeConverter<IList<String>?, String> get rubric =>
-      $composableBuilder(column: $table.rubric, builder: (column) => column);
+  GeneratedColumnWithTypeConverter<ConceptMeetingKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
 
   GeneratedColumn<String> get hlc =>
       $composableBuilder(column: $table.hlc, builder: (column) => column);
-
-  GeneratedColumn<bool> get isDeleted =>
-      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 }
 
-class $$DriftQuizItemsTableTableManager
+class $$ConceptMeetingsTableTableManager
     extends
         RootTableManager<
           _$EngramDatabase,
-          $DriftQuizItemsTable,
-          DriftQuizItem,
-          $$DriftQuizItemsTableFilterComposer,
-          $$DriftQuizItemsTableOrderingComposer,
-          $$DriftQuizItemsTableAnnotationComposer,
-          $$DriftQuizItemsTableCreateCompanionBuilder,
-          $$DriftQuizItemsTableUpdateCompanionBuilder,
+          $ConceptMeetingsTable,
+          ConceptMeetingRow,
+          $$ConceptMeetingsTableFilterComposer,
+          $$ConceptMeetingsTableOrderingComposer,
+          $$ConceptMeetingsTableAnnotationComposer,
+          $$ConceptMeetingsTableCreateCompanionBuilder,
+          $$ConceptMeetingsTableUpdateCompanionBuilder,
           (
-            DriftQuizItem,
+            ConceptMeetingRow,
             BaseReferences<
               _$EngramDatabase,
-              $DriftQuizItemsTable,
-              DriftQuizItem
+              $ConceptMeetingsTable,
+              ConceptMeetingRow
             >,
           ),
-          DriftQuizItem,
+          ConceptMeetingRow,
           PrefetchHooks Function()
         > {
-  $$DriftQuizItemsTableTableManager(
+  $$ConceptMeetingsTableTableManager(
     _$EngramDatabase db,
-    $DriftQuizItemsTable table,
+    $ConceptMeetingsTable table,
   ) : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer:
-              () => $$DriftQuizItemsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
               () =>
-                  $$DriftQuizItemsTableOrderingComposer($db: db, $table: table),
+                  $$ConceptMeetingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer:
+              () => $$ConceptMeetingsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
           createComputedFieldComposer:
-              () => $$DriftQuizItemsTableAnnotationComposer(
+              () => $$ConceptMeetingsTableAnnotationComposer(
                 $db: db,
                 $table: table,
               ),
@@ -4802,76 +5030,32 @@ class $$DriftQuizItemsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> conceptId = const Value.absent(),
-                Value<String> question = const Value.absent(),
-                Value<String> answer = const Value.absent(),
-                Value<int> interval = const Value.absent(),
-                Value<String> nextReview = const Value.absent(),
-                Value<String?> lastReview = const Value.absent(),
-                Value<double?> difficulty = const Value.absent(),
-                Value<double?> stability = const Value.absent(),
-                Value<int?> fsrsState = const Value.absent(),
-                Value<int?> lapses = const Value.absent(),
-                Value<double?> predictedDifficulty = const Value.absent(),
-                Value<int> reviewCount = const Value.absent(),
-                Value<IList<String>?> rubric = const Value.absent(),
+                Value<String> metAt = const Value.absent(),
+                Value<ConceptMeetingKind> kind = const Value.absent(),
                 Value<String> hlc = const Value.absent(),
-                Value<bool> isDeleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => DriftQuizItemsCompanion(
+              }) => ConceptMeetingsCompanion(
                 id: id,
                 conceptId: conceptId,
-                question: question,
-                answer: answer,
-                interval: interval,
-                nextReview: nextReview,
-                lastReview: lastReview,
-                difficulty: difficulty,
-                stability: stability,
-                fsrsState: fsrsState,
-                lapses: lapses,
-                predictedDifficulty: predictedDifficulty,
-                reviewCount: reviewCount,
-                rubric: rubric,
+                metAt: metAt,
+                kind: kind,
                 hlc: hlc,
-                isDeleted: isDeleted,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
                 required String conceptId,
-                required String question,
-                required String answer,
-                required int interval,
-                required String nextReview,
-                Value<String?> lastReview = const Value.absent(),
-                Value<double?> difficulty = const Value.absent(),
-                Value<double?> stability = const Value.absent(),
-                Value<int?> fsrsState = const Value.absent(),
-                Value<int?> lapses = const Value.absent(),
-                Value<double?> predictedDifficulty = const Value.absent(),
-                Value<int> reviewCount = const Value.absent(),
-                Value<IList<String>?> rubric = const Value.absent(),
+                required String metAt,
+                required ConceptMeetingKind kind,
                 Value<String> hlc = const Value.absent(),
-                Value<bool> isDeleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => DriftQuizItemsCompanion.insert(
+              }) => ConceptMeetingsCompanion.insert(
                 id: id,
                 conceptId: conceptId,
-                question: question,
-                answer: answer,
-                interval: interval,
-                nextReview: nextReview,
-                lastReview: lastReview,
-                difficulty: difficulty,
-                stability: stability,
-                fsrsState: fsrsState,
-                lapses: lapses,
-                predictedDifficulty: predictedDifficulty,
-                reviewCount: reviewCount,
-                rubric: rubric,
+                metAt: metAt,
+                kind: kind,
                 hlc: hlc,
-                isDeleted: isDeleted,
                 rowid: rowid,
               ),
           withReferenceMapper:
@@ -4879,13 +5063,13 @@ class $$DriftQuizItemsTableTableManager
                   p0
                       .map(
                         (e) => (
-                          e.readTable<$DriftQuizItemsTable, DriftQuizItem>(
+                          e.readTable<$ConceptMeetingsTable, ConceptMeetingRow>(
                             table,
                           ),
                           BaseReferences<
                             _$EngramDatabase,
-                            $DriftQuizItemsTable,
-                            DriftQuizItem
+                            $ConceptMeetingsTable,
+                            ConceptMeetingRow
                           >(db, table, e),
                         ),
                       )
@@ -4895,21 +5079,25 @@ class $$DriftQuizItemsTableTableManager
       );
 }
 
-typedef $$DriftQuizItemsTableProcessedTableManager =
+typedef $$ConceptMeetingsTableProcessedTableManager =
     ProcessedTableManager<
       _$EngramDatabase,
-      $DriftQuizItemsTable,
-      DriftQuizItem,
-      $$DriftQuizItemsTableFilterComposer,
-      $$DriftQuizItemsTableOrderingComposer,
-      $$DriftQuizItemsTableAnnotationComposer,
-      $$DriftQuizItemsTableCreateCompanionBuilder,
-      $$DriftQuizItemsTableUpdateCompanionBuilder,
+      $ConceptMeetingsTable,
+      ConceptMeetingRow,
+      $$ConceptMeetingsTableFilterComposer,
+      $$ConceptMeetingsTableOrderingComposer,
+      $$ConceptMeetingsTableAnnotationComposer,
+      $$ConceptMeetingsTableCreateCompanionBuilder,
+      $$ConceptMeetingsTableUpdateCompanionBuilder,
       (
-        DriftQuizItem,
-        BaseReferences<_$EngramDatabase, $DriftQuizItemsTable, DriftQuizItem>,
+        ConceptMeetingRow,
+        BaseReferences<
+          _$EngramDatabase,
+          $ConceptMeetingsTable,
+          ConceptMeetingRow
+        >,
       ),
-      DriftQuizItem,
+      ConceptMeetingRow,
       PrefetchHooks Function()
     >;
 typedef $$DriftDocumentsTableCreateCompanionBuilder =
@@ -5896,8 +6084,10 @@ class $EngramDatabaseManager {
       $$DriftConceptsTableTableManager(_db, _db.driftConcepts);
   $$DriftRelationshipsTableTableManager get driftRelationships =>
       $$DriftRelationshipsTableTableManager(_db, _db.driftRelationships);
-  $$DriftQuizItemsTableTableManager get driftQuizItems =>
-      $$DriftQuizItemsTableTableManager(_db, _db.driftQuizItems);
+  $$ConceptSchedulesTableTableManager get conceptSchedules =>
+      $$ConceptSchedulesTableTableManager(_db, _db.conceptSchedules);
+  $$ConceptMeetingsTableTableManager get conceptMeetings =>
+      $$ConceptMeetingsTableTableManager(_db, _db.conceptMeetings);
   $$DriftDocumentsTableTableManager get driftDocuments =>
       $$DriftDocumentsTableTableManager(_db, _db.driftDocuments);
   $$DriftTopicsTableTableManager get driftTopics =>

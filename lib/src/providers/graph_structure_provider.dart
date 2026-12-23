@@ -7,10 +7,11 @@ import 'knowledge_graph_provider.dart';
 
 /// Structural view of the knowledge graph: concepts + relationships only.
 ///
-/// Uses [select] so quiz-item-only mutations (the most frequent update path)
-/// do NOT trigger downstream rebuilds. This works because
-/// [KnowledgeGraph.withUpdatedQuizItem] reuses the same [IList] references
-/// for concepts and relationships — value equality short-circuits the select.
+/// Uses [select] so schedule-only and meeting-only mutations (the most
+/// frequent update paths) do NOT trigger downstream rebuilds. This works
+/// because [KnowledgeGraph.withConceptSchedule] and
+/// [KnowledgeGraph.withConceptMeetings] reuse the same [IList] references for
+/// concepts and relationships — value equality short-circuits the select.
 ///
 /// Consumers that only need graph topology (cluster detection, empty-state
 /// checks, concept name lookups) should watch this instead of

@@ -1,10 +1,12 @@
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/engine/network_health_scorer.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/network_health.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:test/test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('NetworkHealthScorer', () {
@@ -26,32 +28,20 @@ void main() {
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
           Concept(id: 'b', name: 'B', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
+        conceptSchedules: [
+          testSchedule(
             conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: recentReview,
-            difficulty: 5.0,
             stability: 30.0,
-            fsrsState: 2,
-            lapses: 0,
+            fsrsState: FsrsState.review,
+            lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
-          QuizItem(
-            id: 'q2',
+          testSchedule(
             conceptId: 'b',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: recentReview,
-            difficulty: 5.0,
             stability: 30.0,
-            fsrsState: 2,
-            lapses: 0,
+            fsrsState: FsrsState.review,
+            lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
         ],
       );
@@ -67,30 +57,11 @@ void main() {
     });
 
     test('all due returns low score', () {
+      // No concept has a schedule, so every concept is new and due
       final graph = KnowledgeGraph(
         concepts: [
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
           Concept(id: 'b', name: 'B', description: '', sourceDocumentId: 'd'),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-          QuizItem(
-            id: 'q2',
-            conceptId: 'b',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
         ],
       );
 
@@ -110,62 +81,31 @@ void main() {
           Concept(id: 'c', name: 'C', description: '', sourceDocumentId: 'd'),
           Concept(id: 'd', name: 'D', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
+        conceptSchedules: [
           // a: mastered (high stability, recent review → R >= 0.85)
-          QuizItem(
-            id: 'q1',
+          testSchedule(
             conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: recentReview,
-            difficulty: 5.0,
             stability: 30.0,
-            fsrsState: 2,
-            lapses: 0,
+            fsrsState: FsrsState.review,
+            lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
           // b: learning (stability 5, reviewed 3 days ago → R between 0.5-0.85)
-          QuizItem(
-            id: 'q2',
+          testSchedule(
             conceptId: 'b',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 6,
-            nextReview: DateTime.utc(2099),
-            lastReview: DateTime.utc(2025, 6, 12),
-            difficulty: 5.0,
             stability: 5.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-          // c: due (no lastReview → unreviewed)
-          QuizItem(
-            id: 'q3',
-            conceptId: 'c',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-            difficulty: 5.0,
-            stability: 3.26,
-            fsrsState: 1,
-            lapses: 0,
-          ),
-          // d: fading (mastered but old review > 30 days)
-          QuizItem(
-            id: 'q4',
-            conceptId: 'd',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
+            fsrsState: FsrsState.review,
+            lastReview: DateTime.utc(2025, 6, 12),
             nextReview: DateTime.utc(2099),
-            lastReview: oldReview,
-            difficulty: 5.0,
+          ),
+          // c: no schedule → new and due
+          // d: fading (mastered but old review > 30 days)
+          testSchedule(
+            conceptId: 'd',
             stability: 30.0,
-            fsrsState: 2,
-            lapses: 0,
+            fsrsState: FsrsState.review,
+            lastReview: oldReview,
+            nextReview: DateTime.utc(2099),
           ),
         ],
       );
@@ -216,39 +156,9 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: [
-          // hub: due (at-risk critical path!)
-          QuizItem(
-            id: 'q1',
-            conceptId: 'hub',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-          // dep1, dep2: locked (because hub not mastered)
-          QuizItem(
-            id: 'q2',
-            conceptId: 'dep1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-          QuizItem(
-            id: 'q3',
-            conceptId: 'dep2',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
       );
 
+      // hub has no schedule (due); dep1 and dep2 are locked until it is met
       final health = NetworkHealthScorer(graph, now: now).score();
 
       expect(health.atRiskCriticalPaths, 1);
@@ -283,24 +193,16 @@ void main() {
             label: 'relates to',
           ),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
+        conceptSchedules: [
+          testSchedule(
             conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
             lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
-          QuizItem(
-            id: 'q2',
+          testSchedule(
             conceptId: 'b',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
             lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
         ],
       );

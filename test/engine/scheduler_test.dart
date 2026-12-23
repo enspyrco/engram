@@ -1,40 +1,18 @@
 import 'package:engram/src/engine/scheduler.dart';
 import 'package:engram/src/models/concept.dart';
+import 'package:engram/src/models/concept_schedule.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:test/test.dart';
 
-/// Creates a test quiz item with FSRS state.
-///
-/// [fsrsState] >= 2 means mastered (unlocks dependents).
-QuizItem _makeItem(
-  String id, {
-  required DateTime nextReview,
-  String conceptId = 'c1',
-  int fsrsState = 2,
-}) {
-  return QuizItem(
-    id: id,
-    conceptId: conceptId,
-    question: 'Q?',
-    answer: 'A.',
-    interval: 1,
-    nextReview: nextReview,
-    lastReview: null,
-    difficulty: 5.0,
-    stability: 3.26,
-    fsrsState: fsrsState,
-    lapses: 0,
-  );
-}
+import '../helpers/concept_schedule_helpers.dart';
 
-Concept _concept(String id) => Concept(
+Concept _concept(String id, {String sourceDocumentId = 'doc1'}) => Concept(
   id: id,
   name: id,
   description: 'desc',
-  sourceDocumentId: 'doc1',
+  sourceDocumentId: sourceDocumentId,
   tags: const [],
 );
 
@@ -45,185 +23,164 @@ Relationship _dep(String from, String to) => Relationship(
   label: 'depends on',
 );
 
-/// Wrap quiz items in a KnowledgeGraph with no relationships,
-/// so all concepts are unlocked (preserving Phase 1 behavior).
-KnowledgeGraph _graphOf(List<QuizItem> items) {
-  final conceptIds = items.map((i) => i.conceptId).toSet();
-  return KnowledgeGraph(
-    concepts: [for (final id in conceptIds) _concept(id)],
-    quizItems: items,
-  );
-}
+/// A schedule for [conceptId] next due at [nextReview].
+ConceptSchedule _scheduleDue(String conceptId, DateTime nextReview) =>
+    testSchedule(
+      conceptId: conceptId,
+      lastReview: DateTime.utc(2025, 5, 1),
+      nextReview: nextReview,
+    );
+
+/// A graph with one concept per schedule and no relationships, so every
+/// concept is unlocked.
+KnowledgeGraph _graphOf(List<ConceptSchedule> schedules) => KnowledgeGraph(
+  concepts: [for (final s in schedules) _concept(s.conceptId)],
+  conceptSchedules: schedules,
+);
+
+DocumentMetadata _doc(String documentId, String collectionId) =>
+    DocumentMetadata(
+      documentId: documentId,
+      title: documentId,
+      updatedAt: '2025-01-01',
+      ingestedAt: DateTime.utc(2025),
+      collectionId: collectionId,
+      collectionName: collectionId,
+    );
 
 void main() {
   final now = DateTime.utc(2025, 6, 15, 12, 0);
 
-  group('scheduleDueItems (basic)', () {
-    test('returns items due before now', () {
-      final items = [
-        _makeItem('q1', nextReview: DateTime.utc(2025, 6, 14)), // due
-        _makeItem(
-          'q2',
-          nextReview: DateTime.utc(2025, 6, 15, 12),
-        ), // due (exact)
-        _makeItem('q3', nextReview: DateTime.utc(2025, 6, 16)), // not due
-      ];
+  group('scheduleDueConcepts (basic)', () {
+    test('returns concepts due at or before now', () {
+      final graph = _graphOf([
+        _scheduleDue('c1', DateTime.utc(2025, 6, 14)),
+        _scheduleDue('c2', DateTime.utc(2025, 6, 15, 12)),
+        _scheduleDue('c3', DateTime.utc(2025, 6, 16)),
+      ]);
 
-      final due = scheduleDueItems(_graphOf(items), now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
-      expect(due.length, 2);
-      expect(due.map((i) => i.id), containsAll(['q1', 'q2']));
+      expect(due.map((c) => c.id), unorderedEquals(['c1', 'c2']));
     });
 
     test('sorts oldest due first', () {
-      final items = [
-        _makeItem('q2', nextReview: DateTime.utc(2025, 6, 14)),
-        _makeItem('q1', nextReview: DateTime.utc(2025, 6, 10)),
-        _makeItem('q3', nextReview: DateTime.utc(2025, 6, 15)),
-      ];
+      final graph = _graphOf([
+        _scheduleDue('c2', DateTime.utc(2025, 6, 14)),
+        _scheduleDue('c1', DateTime.utc(2025, 6, 10)),
+        _scheduleDue('c3', DateTime.utc(2025, 6, 15)),
+      ]);
 
-      final due = scheduleDueItems(_graphOf(items), now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
-      expect(due.first.id, 'q1');
-      expect(due[1].id, 'q2');
-      expect(due.last.id, 'q3');
+      expect(due.map((c) => c.id), ['c1', 'c2', 'c3']);
+    });
+
+    test('a concept without a schedule is due, ahead of scheduled ones', () {
+      final graph = KnowledgeGraph(
+        concepts: [_concept('old'), _concept('new')],
+        conceptSchedules: [_scheduleDue('old', DateTime.utc(2025, 6, 1))],
+      );
+
+      final due = scheduleDueConcepts(graph, now: now);
+
+      expect(due.map((c) => c.id), ['new', 'old']);
     });
 
     test('caps at maxSessionSize', () {
-      final items = List.generate(
-        30,
-        (i) => _makeItem('q$i', nextReview: DateTime.utc(2025, 6, 1)),
-      );
+      final graph = _graphOf([
+        for (var i = 0; i < 30; i++)
+          _scheduleDue('c$i', DateTime.utc(2025, 6, 1)),
+      ]);
 
-      final due = scheduleDueItems(_graphOf(items), now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
       expect(due.length, maxSessionSize);
     });
 
     test('returns empty list when nothing is due', () {
-      final items = [
-        _makeItem('q1', nextReview: DateTime.utc(2025, 6, 16)),
-        _makeItem('q2', nextReview: DateTime.utc(2025, 6, 20)),
-      ];
+      final graph = _graphOf([
+        _scheduleDue('c1', DateTime.utc(2025, 6, 16)),
+        _scheduleDue('c2', DateTime.utc(2025, 6, 20)),
+      ]);
 
-      final due = scheduleDueItems(_graphOf(items), now: now);
-
-      expect(due, isEmpty);
+      expect(scheduleDueConcepts(graph, now: now), isEmpty);
     });
 
-    test('returns empty list for empty input', () {
-      final due = scheduleDueItems(KnowledgeGraph.empty, now: now);
-      expect(due, isEmpty);
+    test('returns empty list for an empty graph', () {
+      expect(scheduleDueConcepts(KnowledgeGraph.empty, now: now), isEmpty);
     });
   });
 
-  group('scheduleDueItems (graph-aware)', () {
-    test('filters out items from locked concepts', () {
-      // b depends on a; a not mastered → b is locked
+  group('scheduleDueConcepts (graph-aware)', () {
+    test('filters out locked concepts', () {
+      // b depends on a; a not met → b is locked
       final graph = KnowledgeGraph(
         concepts: [_concept('a'), _concept('b')],
         relationships: [_dep('b', 'a')],
-        quizItems: [
-          _makeItem(
-            'q1',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
-          _makeItem(
-            'q2',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
+        conceptSchedules: [
+          _scheduleDue('a', DateTime.utc(2025, 6, 14)),
+          _scheduleDue('b', DateTime.utc(2025, 6, 14)),
         ],
       );
 
-      final due = scheduleDueItems(graph, now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
-      expect(due.map((i) => i.id), ['q1']);
+      expect(due.map((c) => c.id), ['a']);
     });
 
-    test('unlocks dependent when prerequisite mastered', () {
-      // b depends on a; a mastered → b is unlocked
+    test('unlocks dependent when prerequisite has been met', () {
       final graph = KnowledgeGraph(
         concepts: [_concept('a'), _concept('b')],
         relationships: [_dep('b', 'a')],
-        quizItems: [
-          _makeItem(
-            'q1',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-          ),
-          _makeItem(
-            'q2',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
+        conceptSchedules: [
+          _scheduleDue('a', DateTime.utc(2025, 6, 14)),
+          _scheduleDue('b', DateTime.utc(2025, 6, 14)),
         ],
+        conceptMeetings: testMeetings(['a']),
       );
 
-      final due = scheduleDueItems(graph, now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
-      expect(due.map((i) => i.id), containsAll(['q1', 'q2']));
+      expect(due.map((c) => c.id), unorderedEquals(['a', 'b']));
     });
 
     test('foundational concepts sort before non-foundational', () {
-      // b depends on a; both unlocked and due
+      // b depends on a; both unlocked and due, b due earlier
       final graph = KnowledgeGraph(
         concepts: [_concept('a'), _concept('b')],
         relationships: [_dep('b', 'a')],
-        quizItems: [
-          // b is due earlier, but a is foundational
-          _makeItem(
-            'q-b',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 10),
-            fsrsState: 1,
-          ),
-          _makeItem(
-            'q-a',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-          ),
+        conceptSchedules: [
+          _scheduleDue('b', DateTime.utc(2025, 6, 10)),
+          _scheduleDue('a', DateTime.utc(2025, 6, 14)),
         ],
+        conceptMeetings: testMeetings(['a']),
       );
 
-      final due = scheduleDueItems(graph, now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
-      // a is foundational, so it comes first even though b has earlier due date
-      expect(due.first.id, 'q-a');
+      expect(due.first.id, 'a');
     });
 
-    test('custom maxItems caps correctly', () {
-      final items = List.generate(
-        15,
-        (i) => _makeItem(
-          'q$i',
-          conceptId: 'c$i',
-          nextReview: DateTime.utc(2025, 6, 1),
-        ),
-      );
-      final graph = _graphOf(items);
+    test('custom maxConcepts caps correctly', () {
+      final graph = _graphOf([
+        for (var i = 0; i < 15; i++)
+          _scheduleDue('c$i', DateTime.utc(2025, 6, 1)),
+      ]);
 
-      final due = scheduleDueItems(graph, now: now, maxItems: 5);
-      expect(due.length, 5);
+      expect(scheduleDueConcepts(graph, now: now, maxConcepts: 5).length, 5);
     });
 
-    test('maxItems null returns all due', () {
-      final items = List.generate(
+    test('maxConcepts null returns all due', () {
+      final graph = _graphOf([
+        for (var i = 0; i < 30; i++)
+          _scheduleDue('c$i', DateTime.utc(2025, 6, 1)),
+      ]);
+
+      expect(
+        scheduleDueConcepts(graph, now: now, maxConcepts: null).length,
         30,
-        (i) => _makeItem(
-          'q$i',
-          conceptId: 'c$i',
-          nextReview: DateTime.utc(2025, 6, 1),
-        ),
       );
-      final graph = _graphOf(items);
-
-      final due = scheduleDueItems(graph, now: now, maxItems: null);
-      expect(due.length, 30);
     });
 
     test('non-dependency relationships do not block', () {
@@ -237,195 +194,64 @@ void main() {
             label: 'is a type of',
           ),
         ],
-        quizItems: [
-          _makeItem(
-            'q1',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
-          _makeItem(
-            'q2',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
+        conceptSchedules: [
+          _scheduleDue('a', DateTime.utc(2025, 6, 14)),
+          _scheduleDue('b', DateTime.utc(2025, 6, 14)),
         ],
       );
 
-      final due = scheduleDueItems(graph, now: now);
-
-      // Both should appear — "is a type of" is not a dependency
-      expect(due.length, 2);
+      // Both appear: "is a type of" is not a dependency
+      expect(scheduleDueConcepts(graph, now: now).length, 2);
     });
   });
 
-  group('scheduleDueItems (collection filter)', () {
-    test('filters to items from selected collection', () {
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'a',
-            name: 'a',
-            description: 'desc',
-            sourceDocumentId: 'doc1',
-          ),
-          Concept(
-            id: 'b',
-            name: 'b',
-            description: 'desc',
-            sourceDocumentId: 'doc2',
-          ),
-        ],
-        quizItems: [
-          _makeItem(
-            'q1',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-          ),
-          _makeItem(
-            'q2',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 14),
-          ),
-        ],
-        documentMetadata: [
-          DocumentMetadata(
-            documentId: 'doc1',
-            title: 'Doc 1',
-            updatedAt: '2025-01-01',
-            ingestedAt: DateTime.utc(2025),
-            collectionId: 'col-x',
-            collectionName: 'X',
-          ),
-          DocumentMetadata(
-            documentId: 'doc2',
-            title: 'Doc 2',
-            updatedAt: '2025-01-01',
-            ingestedAt: DateTime.utc(2025),
-            collectionId: 'col-y',
-            collectionName: 'Y',
-          ),
-        ],
+  group('scheduleDueConcepts (collection filter)', () {
+    KnowledgeGraph twoCollections() => KnowledgeGraph(
+      concepts: [
+        _concept('a', sourceDocumentId: 'doc1'),
+        _concept('b', sourceDocumentId: 'doc2'),
+      ],
+      conceptSchedules: [
+        _scheduleDue('a', DateTime.utc(2025, 6, 14)),
+        _scheduleDue('b', DateTime.utc(2025, 6, 14)),
+      ],
+      documentMetadata: [_doc('doc1', 'col-x'), _doc('doc2', 'col-y')],
+    );
+
+    test('filters to concepts from the selected collection', () {
+      final due = scheduleDueConcepts(
+        twoCollections(),
+        now: now,
+        collectionId: 'col-x',
       );
 
-      final due = scheduleDueItems(graph, now: now, collectionId: 'col-x');
-
-      expect(due.length, 1);
-      expect(due.first.id, 'q1');
+      expect(due.map((c) => c.id), ['a']);
     });
 
-    test('null collectionId returns all due items', () {
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'a',
-            name: 'a',
-            description: 'desc',
-            sourceDocumentId: 'doc1',
-          ),
-          Concept(
-            id: 'b',
-            name: 'b',
-            description: 'desc',
-            sourceDocumentId: 'doc2',
-          ),
-        ],
-        quizItems: [
-          _makeItem(
-            'q1',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-          ),
-          _makeItem(
-            'q2',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 14),
-          ),
-        ],
-        documentMetadata: [
-          DocumentMetadata(
-            documentId: 'doc1',
-            title: 'Doc 1',
-            updatedAt: '2025-01-01',
-            ingestedAt: DateTime.utc(2025),
-            collectionId: 'col-x',
-            collectionName: 'X',
-          ),
-          DocumentMetadata(
-            documentId: 'doc2',
-            title: 'Doc 2',
-            updatedAt: '2025-01-01',
-            ingestedAt: DateTime.utc(2025),
-            collectionId: 'col-y',
-            collectionName: 'Y',
-          ),
-        ],
-      );
-
-      final due = scheduleDueItems(graph, now: now);
-
-      expect(due.length, 2);
+    test('null collectionId returns all due concepts', () {
+      expect(scheduleDueConcepts(twoCollections(), now: now).length, 2);
     });
 
     test('collection filter respects graph-wide unlocking', () {
-      // Concept b (col-x) depends on concept a (col-y).
-      // a is not mastered → b is locked.
-      // Filtering to col-x should return nothing even though b is due.
+      // b (col-x) depends on a (col-y); a not met → b is locked, so
+      // nothing from col-x is due.
       final graph = KnowledgeGraph(
         concepts: [
-          Concept(
-            id: 'a',
-            name: 'a',
-            description: 'desc',
-            sourceDocumentId: 'doc-y',
-          ),
-          Concept(
-            id: 'b',
-            name: 'b',
-            description: 'desc',
-            sourceDocumentId: 'doc-x',
-          ),
+          _concept('a', sourceDocumentId: 'doc-y'),
+          _concept('b', sourceDocumentId: 'doc-x'),
         ],
         relationships: [_dep('b', 'a')],
-        quizItems: [
-          _makeItem(
-            'q1',
-            conceptId: 'a',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
-          _makeItem(
-            'q2',
-            conceptId: 'b',
-            nextReview: DateTime.utc(2025, 6, 14),
-            fsrsState: 1,
-          ),
+        conceptSchedules: [
+          _scheduleDue('a', DateTime.utc(2025, 6, 14)),
+          _scheduleDue('b', DateTime.utc(2025, 6, 14)),
         ],
-        documentMetadata: [
-          DocumentMetadata(
-            documentId: 'doc-y',
-            title: 'Doc Y',
-            updatedAt: '2025-01-01',
-            ingestedAt: DateTime.utc(2025),
-            collectionId: 'col-y',
-            collectionName: 'Y',
-          ),
-          DocumentMetadata(
-            documentId: 'doc-x',
-            title: 'Doc X',
-            updatedAt: '2025-01-01',
-            ingestedAt: DateTime.utc(2025),
-            collectionId: 'col-x',
-            collectionName: 'X',
-          ),
-        ],
+        documentMetadata: [_doc('doc-y', 'col-y'), _doc('doc-x', 'col-x')],
       );
 
-      final due = scheduleDueItems(graph, now: now, collectionId: 'col-x');
-
-      // b is locked (a not mastered), so nothing from col-x is due
-      expect(due, isEmpty);
+      expect(
+        scheduleDueConcepts(graph, now: now, collectionId: 'col-x'),
+        isEmpty,
+      );
     });
   });
 }

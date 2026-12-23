@@ -26,7 +26,7 @@ class AbsenceInfo {
   final bool isComeback;
 }
 
-/// Compute the new streak state after completing a quiz session.
+/// Compute the new streak state after completing a review session.
 ///
 /// Handles: first session ever, same-day repeat, consecutive day, broken streak.
 StreakUpdate computeStreakAfterSession({

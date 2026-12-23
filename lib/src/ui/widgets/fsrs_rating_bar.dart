@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/fsrs_engine.dart';
 
-/// 4-button rating bar for FSRS-mode quiz reviews.
+/// 4-button rating bar for FSRS reviews.
 ///
 /// Uses the 4-point FSRS scale (Again / Hard / Good / Easy).
 class FsrsRatingBar extends StatelessWidget {

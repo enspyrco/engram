@@ -12,9 +12,11 @@ import 'package:just_audio/just_audio.dart';
 
 import '../engine/concept_marker_parser.dart';
 import '../engine/timestamp_mapper.dart';
+import '../models/concept_meeting.dart';
 import '../models/narration_session.dart';
 import '../models/timestamped_concept.dart';
 import '../services/narration_service.dart';
+import 'knowledge_graph_provider.dart';
 import 'service_providers.dart';
 
 /// Minimum position change (in seconds) to trigger a state update when the
@@ -24,6 +26,11 @@ const _kPositionUpdateThreshold = 0.1;
 
 final narrationProvider = NotifierProvider<NarrationNotifier, NarrationSession>(
   NarrationNotifier.new,
+);
+
+/// Makes the audio player a narration plays through.
+final createAudioPlayerProvider = Provider<AudioPlayer Function()>(
+  (ref) => AudioPlayer.new,
 );
 
 /// Computes the set of concept IDs active at the given playback [position].
@@ -60,6 +67,9 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   /// Cached `.toList()` of timestamped concepts, set once in [_preparePlayer]
   /// and reused on every position tick to avoid per-tick allocation.
   List<TimestampedConcept> _timestampedConceptsList = const [];
+
+  /// Whether the current script's concepts have been recorded as met.
+  bool _scriptMeetingsRecorded = false;
 
   @override
   NarrationSession build() => const NarrationSession();
@@ -123,10 +133,24 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   }
 
   /// Start or resume audio playback.
+  ///
+  /// The first play of a script records each concept in it as met by a
+  /// story, which opens the concepts that build on them.
   void play() {
     if (_player == null) return;
     _player!.play();
     state = state.copyWith(phase: NarrationPhase.playing);
+    if (!_scriptMeetingsRecorded) {
+      _scriptMeetingsRecorded = true;
+      unawaited(
+        ref
+            .read(knowledgeGraphProvider.notifier)
+            .recordConceptMeetings(
+              state.timestampedConcepts.map((c) => c.conceptId),
+              ConceptMeetingKind.storyTaught,
+            ),
+      );
+    }
   }
 
   /// Pause audio playback.
@@ -150,7 +174,8 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   /// Prepare the audio player with in-memory bytes.
   Future<void> _preparePlayer(Uint8List audioBytes) async {
     _disposePlayer();
-    _player = AudioPlayer();
+    _player = ref.read(createAudioPlayerProvider)();
+    _scriptMeetingsRecorded = false;
 
     // Cache the concept list so _onPositionUpdate doesn't allocate per tick.
     _timestampedConceptsList = state.timestampedConcepts.toList();

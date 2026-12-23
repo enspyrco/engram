@@ -10,7 +10,8 @@ import 'knowledge_graph_provider.dart';
 /// When [selectedCollectionIdProvider] is `null`, returns the full graph.
 /// When a collection is selected, returns only concepts whose source document
 /// belongs to that collection, plus relationships where both endpoints are in
-/// the subgraph, and quiz items for the remaining concepts.
+/// the subgraph, and schedules for the remaining concepts. Meetings are kept
+/// whole, since a prerequisite met anywhere still counts.
 final filteredGraphProvider = Provider<KnowledgeGraph?>((ref) {
   final graph = ref.watch(knowledgeGraphProvider).value;
   if (graph == null) return null;
@@ -41,9 +42,11 @@ final filteredGraphProvider = Provider<KnowledgeGraph?>((ref) {
           )
           .toList();
 
-  // Keep quiz items for surviving concepts.
-  final quizItems =
-      graph.quizItems.where((q) => conceptIds.contains(q.conceptId)).toList();
+  // Keep schedules for surviving concepts.
+  final schedules =
+      graph.conceptSchedules
+          .where((s) => conceptIds.contains(s.conceptId))
+          .toList();
 
   // Keep metadata for the selected collection's documents.
   final metadata =
@@ -54,7 +57,8 @@ final filteredGraphProvider = Provider<KnowledgeGraph?>((ref) {
   return KnowledgeGraph(
     concepts: concepts,
     relationships: relationships,
-    quizItems: quizItems,
+    conceptSchedules: schedules,
+    conceptMeetings: graph.conceptMeetings.toList(),
     documentMetadata: metadata,
   );
 });
@@ -69,8 +73,9 @@ final filteredStatsProvider = Provider<({int concepts, int mastered, int due})>(
 
     return (
       concepts: graph.concepts.length,
-      mastered: graph.quizItems.where((q) => q.isMasteredForUnlock).length,
-      due: scheduleDueItems(graph, maxItems: null).length,
+      mastered:
+          graph.conceptSchedules.where((s) => s.isMasteredForUnlock).length,
+      due: scheduleDueConcepts(graph, maxConcepts: null).length,
     );
   },
 );

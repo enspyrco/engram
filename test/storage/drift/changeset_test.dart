@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:engram/src/crdt/graph_changeset.dart';
 import 'package:engram/src/crdt/hlc_manager.dart';
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/relationship.dart';
-import 'package:engram/src/models/rubric.dart';
+import 'package:engram/src/models/concept_meeting.dart';
 import 'package:engram/src/models/source_passage.dart';
 import 'package:engram/src/models/topic.dart';
 import 'package:engram/src/storage/drift/drift_graph_repository.dart';
@@ -15,7 +16,7 @@ import 'package:engram/src/storage/drift/engram_database.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
 
-import '../../helpers/quiz_item_helpers.dart';
+import '../../helpers/concept_schedule_helpers.dart';
 
 void main() {
   // -------------------------------------------------------------------------
@@ -84,27 +85,20 @@ void main() {
           ]),
         ),
       ],
-      quizItems: [
-        testQuizItem(
-          id: 'q1',
+      conceptSchedules: [
+        testSchedule(
           conceptId: 'c1',
-          question: 'What is Docker?',
-          answer: 'A container runtime',
           difficulty: 4.2,
           stability: 12.5,
-          fsrsState: 2,
+          fsrsState: FsrsState.review,
           lapses: 1,
-          predictedDifficulty: 3.8,
           reviewCount: 7,
-          rubric:
-              Rubric.parse(['names a container runtime', 'says what runs'])!,
         ),
-        testQuizItem(
-          id: 'q2',
-          conceptId: 'c2',
-          question: 'What is a Pod?',
-          answer: 'Smallest K8s unit',
-        ),
+        testSchedule(conceptId: 'c2'),
+      ],
+      conceptMeetings: [
+        testMeeting('c1', id: 'm1'),
+        testMeeting('c2', id: 'm2', kind: ConceptMeetingKind.openingAnswered),
       ],
       documentMetadata: [
         DocumentMetadata(
@@ -130,8 +124,7 @@ void main() {
     );
   }
 
-  /// A re-extraction of doc1 that keeps only c1 and q1, so c2, r1 and q2
-  /// are dropped.
+  /// A re-extraction of doc1 that keeps only c1, so c2 and r1 are dropped.
   ExtractionResult keepOnlyC1() => ExtractionResult(
     concepts: [
       Concept(
@@ -142,7 +135,6 @@ void main() {
       ),
     ],
     relationships: const [],
-    quizItems: [testQuizItem(id: 'q1', conceptId: 'c1')],
   );
 
   /// A re-extraction of doc1 that yields just c1 with [description].
@@ -156,14 +148,9 @@ void main() {
       ),
     ],
     relationships: const [],
-    quizItems: const [],
   );
 
-  const dropEverything = ExtractionResult(
-    concepts: [],
-    relationships: [],
-    quizItems: [],
-  );
+  const dropEverything = ExtractionResult(concepts: [], relationships: []);
 
   /// Re-extracts doc1 as [result] on [target], the way ingest does.
   Future<void> reExtractDoc1(
@@ -201,11 +188,12 @@ void main() {
 
       expect(changeset.concepts.length, 2);
       expect(changeset.relationships.length, 1);
-      expect(changeset.quizItems.length, 2);
+      expect(changeset.conceptSchedules.length, 2);
+      expect(changeset.conceptMeetings.length, 2);
       expect(changeset.documents.length, 1);
       expect(changeset.topics.length, 1);
       expect(changeset.topicDocuments.length, 1);
-      expect(changeset.recordCount, 8);
+      expect(changeset.recordCount, 10);
     });
 
     test('returns incremental changes after a given HLC', () async {
@@ -214,22 +202,19 @@ void main() {
       // Record the HLC after the first save
       final afterFirstSave = await repoA.getLastModified();
 
-      // Make a second change — update a quiz item
-      final updated = testQuizItem(
-        id: 'q1',
+      // Make a second change — a review writes c1's schedule
+      final updated = testSchedule(
         conceptId: 'c1',
-        question: 'What is Docker?',
-        answer: 'A container runtime (updated)',
         difficulty: 6.0,
         reviewCount: 8,
       );
-      await repoA.updateQuizItem(updated);
+      await repoA.saveConceptSchedule(updated);
 
       // Changeset since first save should only contain q1
       final changeset = await repoA.getChangeset(modifiedAfter: afterFirstSave);
 
-      expect(changeset.quizItems.length, 1);
-      expect(changeset.quizItems.first.id, 'q1');
+      expect(changeset.conceptSchedules.single.conceptId, 'c1');
+      expect(changeset.conceptMeetings, isEmpty);
       expect(changeset.concepts, isEmpty);
       expect(changeset.relationships, isEmpty);
     });
@@ -294,10 +279,9 @@ void main() {
       expect(c1.description, 'Updated by device B');
     });
 
-    test('a review on another device keeps the rubric', () async {
-      // A extracts the card with a rubric; B receives it and reviews it;
-      // A merges B's newer row, which replaces A's whole row. Changesets go
-      // through JSON as they do in FirestoreSyncTransport.
+    test('a review on another device reaches this one', () async {
+      // B receives A's graph, reviews c1, and A merges B's newer schedule.
+      // Changesets go through JSON as they do in FirestoreSyncTransport.
       GraphChangeset overTheWire(GraphChangeset changeset) =>
           GraphChangeset.fromJson(changeset.toJson());
 
@@ -306,30 +290,32 @@ void main() {
         overTheWire(await repoA.getChangeset(modifiedAfter: '')),
       );
 
-      final onB = (await repoB.load()).quizItems.firstWhere(
-        (q) => q.id == 'q1',
+      final onB = (await repoB.load()).scheduleOf('c1')!;
+      final reviewed = onB.withReview(
+        FsrsRating.good,
+        now: DateTime.utc(2026, 3, 1),
       );
-      final reviewed = onB.withFsrsReview(
-        difficulty: 5.0,
-        stability: 20.0,
-        fsrsState: 2,
-        lapses: 1,
-        interval: 20,
-        nextReview: DateTime.utc(2026, 3, 1),
-      );
-      await repoB.updateQuizItem(reviewed);
+      await repoB.saveConceptSchedule(reviewed);
 
       final sinceA = await repoA.getLastModified();
       await repoA.mergeChangeset(
         overTheWire(await repoB.getChangeset(modifiedAfter: sinceA)),
       );
 
-      final onA = (await repoA.load()).quizItems.firstWhere(
-        (q) => q.id == 'q1',
-      );
-      expect(onA.reviewCount, reviewed.reviewCount);
-      expect(onA.rubric, fullGraph().quizItems.first.rubric);
-      expect(onA.rubric, isNotNull);
+      expect((await repoA.load()).scheduleOf('c1'), reviewed);
+    });
+
+    test('meetings recorded on two devices are both kept', () async {
+      await repoA.addConceptMeetings([testMeeting('c1', id: 'on-a')]);
+      await repoB.addConceptMeetings([testMeeting('c2', id: 'on-b')]);
+
+      await repoA.mergeChangeset(await repoB.getChangeset(modifiedAfter: ''));
+      await repoB.mergeChangeset(await repoA.getChangeset(modifiedAfter: ''));
+
+      for (final repo in [repoA, repoB]) {
+        final graph = await repo.load();
+        expect(graph.metConceptIds, {'c1', 'c2'});
+      }
     });
 
     test('older incoming row is skipped', () async {
@@ -380,7 +366,7 @@ void main() {
 
       // First merge into B
       final written1 = await repoB.mergeChangeset(changeset);
-      expect(written1, 8); // all rows new
+      expect(written1, 10); // all rows new
 
       // Second merge — same data, should be skipped
       final written2 = await repoB.mergeChangeset(changeset);
@@ -439,7 +425,6 @@ void main() {
             ),
           ],
           relationships: const [],
-          quizItems: const [],
         ),
       );
 
@@ -482,7 +467,6 @@ void main() {
             ),
           ],
           relationships: const [],
-          quizItems: const [],
         ),
       );
       await repoB.seedEmpty(fullGraph());
@@ -503,22 +487,28 @@ void main() {
       final changeset = await repoA.getChangeset(modifiedAfter: '');
 
       final written = await repoB.mergeChangeset(changeset);
-      expect(written, 8); // 2c + 1r + 2q + 1d + 1t + 1td
+      expect(written, 10); // 2c + 1r + 2s + 2m + 1d + 1t + 1td
 
       final loaded = await repoB.load();
       expect(loaded.concepts.length, 2);
       expect(loaded.relationships.length, 1);
-      expect(loaded.quizItems.length, 2);
+      expect(loaded.conceptSchedules.length, 2);
+      expect(loaded.conceptMeetings.length, 2);
       expect(loaded.documentMetadata.length, 1);
       expect(loaded.topics.length, 1);
       expect(loaded.topics.first.documentIds.length, 1);
 
       // Verify content fidelity
-      final q1 = loaded.quizItems.firstWhere((q) => q.id == 'q1');
-      expect(q1.difficulty, 4.2);
-      expect(q1.stability, 12.5);
-      expect(q1.predictedDifficulty, 3.8);
-      expect(q1.reviewCount, 7);
+      final c1 = loaded.scheduleOf('c1')!;
+      expect(c1.difficulty, 4.2);
+      expect(c1.stability, 12.5);
+      expect(c1.fsrsState, FsrsState.review);
+      expect(c1.lapses, 1);
+      expect(c1.reviewCount, 7);
+      expect(
+        loaded.conceptMeetings,
+        unorderedEquals(fullGraph().conceptMeetings),
+      );
 
       final doc = loaded.documentMetadata.first;
       expect(doc.collectionId, 'col1');
@@ -620,14 +610,20 @@ void main() {
       expect(r1.type, RelationshipType.prerequisite);
       expect(r1.description, 'K8s requires Docker or similar runtime');
 
-      // Quiz items — FSRS state
-      final q1 = restored.quizItems.firstWhere((q) => q.id == 'q1');
-      expect(q1.difficulty, 4.2);
-      expect(q1.stability, 12.5);
-      expect(q1.fsrsState, 2);
-      expect(q1.lapses, 1);
-      expect(q1.predictedDifficulty, 3.8);
-      expect(q1.reviewCount, 7);
+      // Concept schedules — FSRS state
+      final s1 = restored.conceptSchedules.firstWhere(
+        (s) => s.conceptId == 'c1',
+      );
+      expect(s1.difficulty, 4.2);
+      expect(s1.stability, 12.5);
+      expect(s1.fsrsState, FsrsState.review);
+      expect(s1.lapses, 1);
+      expect(s1.reviewCount, 7);
+
+      // Concept meetings
+      final m2 = restored.conceptMeetings.firstWhere((m) => m.id == 'm2');
+      expect(m2.conceptId, 'c2');
+      expect(m2.kind, ConceptMeetingKind.openingAnswered);
 
       // Documents
       final doc = restored.documents.first;
@@ -655,14 +651,26 @@ void main() {
 
       expect(restored.concepts, unorderedEquals(original.concepts));
       expect(restored.relationships, unorderedEquals(original.relationships));
-      expect(restored.quizItems, unorderedEquals(original.quizItems));
+      expect(
+        restored.conceptSchedules,
+        unorderedEquals(original.conceptSchedules),
+      );
+      expect(
+        restored.conceptMeetings,
+        unorderedEquals(original.conceptMeetings),
+      );
       expect(restored.documents, unorderedEquals(original.documents));
       expect(restored.topics, unorderedEquals(original.topics));
       expect(restored.topicDocuments, unorderedEquals(original.topicDocuments));
       expect(
-        original.quizItems.firstWhere((q) => q.id == 'q1').rubric,
-        isNotNull,
-        reason: 'fixture must populate rubric for this test to cover it',
+        original.conceptSchedules,
+        isNotEmpty,
+        reason: 'fixture must hold schedules for this test to cover them',
+      );
+      expect(
+        original.conceptMeetings,
+        isNotEmpty,
+        reason: 'fixture must hold meetings for this test to cover them',
       );
     });
 
@@ -686,7 +694,8 @@ void main() {
 
       expect(partial.concepts.length, 1);
       expect(partial.relationships, isEmpty);
-      expect(partial.quizItems, isEmpty);
+      expect(partial.conceptSchedules, isEmpty);
+      expect(partial.conceptMeetings, isEmpty);
       expect(partial.documents, isEmpty);
       expect(partial.topics, isEmpty);
       expect(partial.topicDocuments, isEmpty);
@@ -728,38 +737,93 @@ void main() {
       expect(withBool.concepts.first.isDeleted, isTrue);
     });
 
-    test('an invalid rubric from a peer arrives as null', () {
-      Map<String, Object?> quizItem(String id, String? rubric) => {
+    test('concept schedules travel under concept_schedules with SQL '
+        'column names', () async {
+      await repoA.saveConceptSchedule(
+        testSchedule(
+          conceptId: 'c1',
+          difficulty: 4.2,
+          stability: 12.5,
+          fsrsState: FsrsState.relearning,
+          lapses: 2,
+          lastReview: DateTime.utc(2026, 2, 19),
+          nextReview: DateTime.utc(2026, 2, 20),
+          reviewCount: 3,
+        ),
+      );
+      final json = (await repoA.getChangeset(modifiedAfter: '')).toJson();
+
+      final row = json['concept_schedules']!.single;
+      expect(row, {
+        'concept_id': 'c1',
+        'difficulty': 4.2,
+        'stability': 12.5,
+        'fsrs_state': 3,
+        'lapses': 2,
+        'last_review': '2026-02-19T00:00:00.000Z',
+        'next_review': '2026-02-20T00:00:00.000Z',
+        'review_count': 3,
+        'hlc': row['hlc'],
+        'is_deleted': 0,
+      });
+      expect(row['hlc'], isNotEmpty);
+    });
+
+    test('concept meetings travel under concept_meetings with SQL column '
+        'names', () async {
+      await repoA.addConceptMeetings([
+        testMeeting(
+          'c1',
+          id: 'm1',
+          metAt: DateTime.utc(2026, 2, 19),
+          kind: ConceptMeetingKind.passageRead,
+        ),
+      ]);
+      final json = (await repoA.getChangeset(modifiedAfter: '')).toJson();
+
+      final row = json['concept_meetings']!.single;
+      expect(row, {
+        'id': 'm1',
+        'concept_id': 'c1',
+        'met_at': '2026-02-19T00:00:00.000Z',
+        'kind': 'passageRead',
+        'hlc': row['hlc'],
+      });
+      expect(row['hlc'], isNotEmpty);
+    });
+
+    test('rows from a peer in a state or way this version does not know '
+        'are dropped', () {
+      Map<String, Object?> schedule(String conceptId, int fsrsState) => {
+        'concept_id': conceptId,
+        'difficulty': 5.0,
+        'stability': 3.0,
+        'fsrs_state': fsrsState,
+        'lapses': 0,
+        'last_review': '2026-01-01T00:00:00.000Z',
+        'next_review': '2026-01-02T00:00:00.000Z',
+        'review_count': 1,
+        'hlc': 'hlc-$conceptId',
+        'is_deleted': 0,
+      };
+      Map<String, Object?> meeting(String id, String kind) => {
         'id': id,
         'concept_id': 'c1',
-        'question': 'Q?',
-        'answer': 'A.',
-        'interval': 0,
-        'next_review': '2026-01-01T00:00:00.000Z',
-        'review_count': 0,
-        'rubric': rubric,
+        'met_at': '2026-01-01T00:00:00.000Z',
+        'kind': kind,
         'hlc': 'hlc-$id',
-        'is_deleted': 0,
       };
 
       final changeset = GraphChangeset.fromJson({
-        'drift_quiz_items': [
-          quizItem('valid', '["names both terms","explains why"]'),
-          quizItem('one-criterion', '["only one"]'),
-          quizItem('blank', '["names both terms","  "]'),
-          quizItem('not-json', '["names both terms",'),
-          quizItem('empty', ''),
-          quizItem('absent', null),
+        'concept_schedules': [schedule('known', 2), schedule('unknown', 7)],
+        'concept_meetings': [
+          meeting('known', 'storyTaught'),
+          meeting('unknown', 'dreamt'),
         ],
       });
 
-      final byId = {for (final q in changeset.quizItems) q.id: q.rubric};
-      expect(byId['valid']?.toList(), ['names both terms', 'explains why']);
-      expect(byId['one-criterion'], isNull);
-      expect(byId['blank'], isNull);
-      expect(byId['not-json'], isNull);
-      expect(byId['empty'], isNull);
-      expect(byId['absent'], isNull);
+      expect(changeset.conceptSchedules.map((s) => s.conceptId), ['known']);
+      expect(changeset.conceptMeetings.map((m) => m.id), ['known']);
     });
 
     test('composite key handling for topic-documents', () async {
@@ -805,9 +869,9 @@ void main() {
       expect(afterSave, isNotEmpty);
       expect(afterSave, contains('device-A'));
 
-      // Update a quiz item — should produce a newer HLC
-      final updated = testQuizItem(id: 'q1', conceptId: 'c1', difficulty: 6.0);
-      await repoA.updateQuizItem(updated);
+      // Write a schedule — should produce a newer HLC
+      final updated = testSchedule(conceptId: 'c1', difficulty: 6.0);
+      await repoA.saveConceptSchedule(updated);
 
       final afterUpdate = await repoA.getLastModified();
       expect(afterUpdate.compareTo(afterSave), greaterThan(0));
@@ -896,20 +960,15 @@ void main() {
         final sinceA = await repoA.getLastModified();
         final sinceB = await repoB.getLastModified();
 
-        final onB = (await repoB.load()).quizItems.firstWhere(
-          (q) => q.id == 'q1',
+        final onB = (await repoB.load()).scheduleOf('c1')!;
+        final reviewed = onB.withReview(
+          FsrsRating.easy,
+          now: DateTime.utc(2026, 3, 1),
         );
-        final reviewed = onB.withFsrsReview(
-          difficulty: 5.0,
-          stability: 40.0,
-          fsrsState: 2,
-          lapses: 1,
-          interval: 40,
-          nextReview: DateTime.utc(2027, 1, 1),
-        );
-        await repoB.updateQuizItem(reviewed);
+        await repoB.saveConceptSchedule(reviewed);
 
-        // A, before syncing, renames a topic. q1 is unchanged on A. The
+        // A, before syncing, renames a topic. c1's schedule is unchanged on
+        // A. The
         // delay puts A's clock strictly after B's review.
         await Future<void>.delayed(const Duration(milliseconds: 5));
         final onA = await repoA.load();
@@ -929,10 +988,7 @@ void main() {
 
         for (final repo in [repoA, repoB]) {
           final graph = await repo.load();
-          expect(
-            graph.quizItems.firstWhere((q) => q.id == 'q1').stability,
-            reviewed.stability,
-          );
+          expect(graph.scheduleOf('c1'), reviewed);
           expect(graph.topics.single.name, 'Containers 101');
         }
       },
@@ -953,7 +1009,8 @@ void main() {
         // A takes its snapshot, as a provider holds the graph in memory.
         final snapshotOnA = await repoA.load();
 
-        // B ingests a second document; A merges it after taking the snapshot.
+        // B ingests a second document and reviews its concept; A merges it
+        // after taking the snapshot.
         final onB = await repoB.load();
         await repoB.applyExtraction(
           onB
@@ -968,7 +1025,6 @@ void main() {
                     ),
                   ],
                   relationships: const [],
-                  quizItems: [testQuizItem(id: 'q9', conceptId: 'c9')],
                 ),
                 documentId: 'doc2',
                 documentTitle: 'Infrastructure',
@@ -976,12 +1032,13 @@ void main() {
               )
               .patch,
         );
+        await repoB.saveConceptSchedule(testSchedule(conceptId: 'c9'));
         await repoA.mergeChangeset(
           overTheWire(await repoB.getChangeset(modifiedAfter: sinceB)),
         );
 
         // A now writes a re-extraction of doc1 computed from the stale
-        // snapshot, which has never seen c9 or q9.
+        // snapshot, which has never seen c9 or its schedule.
         await repoA.applyExtraction(
           snapshotOnA
               .withExtraction(
@@ -995,7 +1052,7 @@ void main() {
 
         final onA = await repoA.load();
         expect(onA.concepts.map((c) => c.id), contains('c9'));
-        expect(onA.quizItems.map((q) => q.id), contains('q9'));
+        expect(onA.scheduleOf('c9'), isNotNull);
       },
     );
   });
@@ -1156,15 +1213,16 @@ void main() {
       await repoA.seedEmpty(fullGraph());
       final afterSave = await repoA.getLastModified();
 
-      // Update a single quiz item — stamps a newer HLC
-      final updated = testQuizItem(id: 'q1', conceptId: 'c1', difficulty: 6.0);
-      await repoA.updateQuizItem(updated);
+      // Write a single schedule — stamps a newer HLC
+      final updated = testSchedule(conceptId: 'c1', difficulty: 6.0);
+      await repoA.saveConceptSchedule(updated);
 
       final changeset = await repoA.getChangeset(modifiedAfter: '');
 
-      // maxHlc should equal the quiz item's newer HLC (from updateQuizItem)
-      final quizHlc = changeset.quizItems.firstWhere((q) => q.id == 'q1').hlc;
-      expect(changeset.maxHlc, quizHlc);
+      // maxHlc should equal the schedule's newer HLC
+      final scheduleHlc =
+          changeset.conceptSchedules.firstWhere((s) => s.conceptId == 'c1').hlc;
+      expect(changeset.maxHlc, scheduleHlc);
       expect(changeset.maxHlc.compareTo(afterSave), greaterThan(0));
     });
 
@@ -1172,15 +1230,15 @@ void main() {
       await repoA.seedEmpty(fullGraph());
       final afterSave = await repoA.getLastModified();
 
-      // Update only a quiz item
-      final updated = testQuizItem(id: 'q1', conceptId: 'c1', difficulty: 7.0);
-      await repoA.updateQuizItem(updated);
+      // Write only a schedule
+      final updated = testSchedule(conceptId: 'c1', difficulty: 7.0);
+      await repoA.saveConceptSchedule(updated);
 
-      // Get only the incremental changeset (just the quiz item)
+      // Get only the incremental changeset (just the schedule)
       final changeset = await repoA.getChangeset(modifiedAfter: afterSave);
-      expect(changeset.quizItems.length, 1);
+      expect(changeset.conceptSchedules.length, 1);
       expect(changeset.concepts, isEmpty);
-      expect(changeset.maxHlc, changeset.quizItems.first.hlc);
+      expect(changeset.maxHlc, changeset.conceptSchedules.first.hlc);
     });
   });
 
@@ -1206,7 +1264,8 @@ void main() {
         containsAll([
           'idx_drift_concepts_hlc',
           'idx_drift_relationships_hlc',
-          'idx_drift_quiz_items_hlc',
+          'idx_concept_schedules_hlc',
+          'idx_concept_meetings_hlc',
           'idx_drift_documents_hlc',
           'idx_drift_topics_hlc',
           'idx_drift_topic_documents_hlc',

@@ -7,7 +7,6 @@ import '../models/recommendation.dart';
 import '../services/extraction_service.dart';
 import '../services/outline_client.dart';
 import 'clock_provider.dart';
-import 'difficulty_evaluation_provider.dart';
 import 'gap_analysis_provider.dart';
 import 'knowledge_graph_provider.dart';
 import 'service_providers.dart';
@@ -220,14 +219,12 @@ class RecommendationNotifier extends Notifier<RecommendationState> {
       // 4. Extract knowledge via Claude.
       final extractionService = ref.read(extractionServiceProvider);
       final existingIds = graphBefore.concepts.map((c) => c.id).toList();
-      final predictionAccuracy = ref.read(difficultyEvaluationProvider);
 
       final extraction = await extractionService.extract(
         documentId: docId,
         documentTitle: title,
         documentContent: content,
         existingConceptIds: existingIds,
-        predictionAccuracy: predictionAccuracy,
       );
 
       // Capture new concept IDs for glow animation.

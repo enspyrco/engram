@@ -1,7 +1,6 @@
 import 'package:engram/src/engine/force_directed_layout.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/ui/graph/force_directed_graph_widget.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,16 +8,14 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/concept_schedule_helpers.dart';
+
 // ── Inline helpers ──────────────────────────────────────────────────────
 
 /// Compute 0.97^n (for recovering initial temperature after n cooling steps).
 double _pow097(int n) => math.pow(0.97, n).toDouble();
 
-KnowledgeGraph makeGraph({
-  int conceptCount = 3,
-  bool withEdges = false,
-  bool withQuizItems = false,
-}) {
+KnowledgeGraph makeGraph({int conceptCount = 3, bool withEdges = false}) {
   return KnowledgeGraph(
     concepts: List.generate(
       conceptCount,
@@ -38,18 +35,6 @@ KnowledgeGraph makeGraph({
                 fromConceptId: 'c${i + 1}',
                 toConceptId: 'c$i',
                 label: 'relates to',
-              ),
-            )
-            : [],
-    quizItems:
-        withQuizItems
-            ? List.generate(
-              conceptCount,
-              (i) => QuizItem.newCard(
-                id: 'q$i',
-                conceptId: 'c$i',
-                question: 'Question $i?',
-                answer: 'Answer $i.',
               ),
             )
             : [],
@@ -321,14 +306,7 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q0',
-            conceptId: 'c0',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c0')],
       );
 
       await tester.pumpWidget(
@@ -354,6 +332,72 @@ void main() {
       expect(find.text('TestConcept'), findsOneWidget);
     });
 
+    Future<void> tapSingleNode(
+      WidgetTester tester, {
+      void Function(Concept concept)? onSplitConcept,
+    }) async {
+      final seedLayout = ForceDirectedLayout(
+        nodeCount: 1,
+        edges: [],
+        width: testLayoutSize,
+        height: testLayoutSize,
+        seed: 42,
+      );
+      for (var i = 0; i < 60; i++) {
+        if (!seedLayout.step()) break;
+      }
+      final graph = KnowledgeGraph(
+        concepts: [
+          Concept(
+            id: 'c0',
+            name: 'TestConcept',
+            description: 'A test concept',
+            sourceDocumentId: 'doc1',
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        wrapWidget(
+          ForceDirectedGraphWidget(
+            graph: graph,
+            layoutWidth: testLayoutSize,
+            layoutHeight: testLayoutSize,
+            onSplitConcept: onSplitConcept,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final widgetTopLeft = tester.getTopLeft(
+        find.byType(ForceDirectedGraphWidget),
+      );
+      await tester.tapAt(widgetTopLeft + seedLayout.positions[0]);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the panel offers a split only when onSplitConcept is set', (
+      tester,
+    ) async {
+      await tapSingleNode(tester);
+
+      expect(find.text('TestConcept'), findsOneWidget);
+      expect(find.text('Split into sub-concepts'), findsNothing);
+    });
+
+    testWidgets('tapping split hands the concept to onSplitConcept', (
+      tester,
+    ) async {
+      Concept? split;
+      await tapSingleNode(tester, onSplitConcept: (c) => split = c);
+
+      await tester.tap(find.text('Split into sub-concepts'));
+      await tester.pumpAndSettle();
+
+      expect(split?.id, 'c0');
+      expect(find.text('Split into sub-concepts'), findsNothing);
+    });
+
     testWidgets('tapping empty space dismisses overlay', (tester) async {
       final seedLayout = ForceDirectedLayout(
         nodeCount: 1,
@@ -376,14 +420,7 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q0',
-            conceptId: 'c0',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c0')],
       );
 
       await tester.pumpWidget(

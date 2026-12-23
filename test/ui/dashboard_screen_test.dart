@@ -1,7 +1,6 @@
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/network_health.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
 import 'package:engram/src/providers/network_health_provider.dart';
@@ -9,6 +8,8 @@ import 'package:engram/src/ui/screens/dashboard_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   Widget buildApp(KnowledgeGraph graph) {
@@ -65,14 +66,7 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'What is Docker?',
-            answer: 'A container runtime',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       await tester.pumpWidget(buildApp(graph));
@@ -97,14 +91,7 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       await tester.pumpWidget(buildApp(graph));

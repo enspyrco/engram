@@ -31,7 +31,8 @@ class _OverlayLabTabState extends State<OverlayLabTab> {
     _graph = KnowledgeGraph(
       concepts: [...labInitialConcepts, ...labBatch2Concepts],
       relationships: [...labInitialRelationships, ...labBatch2Relationships],
-      quizItems: [...labInitialQuizItems, ...labBatch2QuizItems],
+      conceptSchedules: [...labInitialSchedules, ...labBatch2Schedules],
+      conceptMeetings: [...labInitialMeetings, ...labBatch2Meetings],
     );
   }
 

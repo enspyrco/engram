@@ -1,11 +1,13 @@
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/providers/graph_structure_provider.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('graphStructureProvider', () {
@@ -64,7 +66,7 @@ void main() {
       expect(structure, isNull);
     });
 
-    test('structural identity preserved after quiz item update', () async {
+    test('schedule and meeting updates do not rebuild the structure', () async {
       final graph = KnowledgeGraph(
         concepts: [
           Concept(
@@ -82,14 +84,7 @@ void main() {
             label: 'self',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'What?',
-            answer: 'That.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       final container = ProviderContainer(
@@ -101,38 +96,33 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      // Wait for the async notifier to resolve
       await container.read(knowledgeGraphProvider.future);
 
-      // Read initial structure
+      var structureChanges = 0;
+      container.listen(graphStructureProvider, (_, _) => structureChanges++);
       final before = container.read(graphStructureProvider);
       expect(before, isNotNull);
 
-      // Simulate a quiz item update via setGraph + withUpdatedQuizItem
-      // (same path as updateQuizItem but without needing repository I/O)
-      final fullBefore = container.read(knowledgeGraphProvider).value!;
-      final updated = fullBefore.quizItems.first.withFsrsReview(
-        difficulty: 4.5,
-        stability: 10.0,
-        fsrsState: 2,
-        lapses: 0,
-        interval: 10,
-        nextReview: DateTime.utc(2025, 1, 11),
+      // setGraph takes the same path as updateConceptSchedule and
+      // recordConceptMeetings, without repository I/O.
+      final notifier = container.read(knowledgeGraphProvider.notifier);
+      final full = container.read(knowledgeGraphProvider).value!;
+      final reviewed = full
+          .scheduleOf('c1')!
+          .withReview(FsrsRating.good, now: DateTime.utc(2026, 2, 21));
+      notifier.setGraph(full.withConceptSchedule(reviewed));
+      notifier.setGraph(
+        container.read(knowledgeGraphProvider).value!.withConceptMeetings([
+          testMeeting('c1'),
+        ]),
       );
-      final newGraph = fullBefore.withUpdatedQuizItem(updated);
-      container.read(knowledgeGraphProvider.notifier).setGraph(newGraph);
 
-      // Verify the full graph changed (quiz items updated)
-      final fullGraph = container.read(knowledgeGraphProvider).value;
-      expect(fullGraph, isNotNull);
-      expect(fullGraph!.quizItems.first.fsrsState, 2);
+      final latest = container.read(knowledgeGraphProvider).value!;
+      expect(latest.scheduleOf('c1'), reviewed);
+      expect(latest.metConceptIds, {'c1'});
 
-      // Verify structural provider still returns data with same concepts
-      final after = container.read(graphStructureProvider);
-      expect(after, isNotNull);
-      expect(after!.concepts.length, before!.concepts.length);
-      expect(after.relationships.length, before.relationships.length);
-      expect(after.concepts.first.id, before.concepts.first.id);
+      expect(structureChanges, 0);
+      expect(container.read(graphStructureProvider), same(before));
     });
   });
 }

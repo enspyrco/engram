@@ -3,17 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/friend.dart';
 
 /// Displays a friend with avatar, name, mastery bar, streak,
-/// and action buttons for Challenge and Nudge.
+/// and a Nudge button.
 class FriendCard extends StatelessWidget {
-  const FriendCard({
-    super.key,
-    required this.friend,
-    this.onChallenge,
-    this.onNudge,
-  });
+  const FriendCard({super.key, required this.friend, this.onNudge});
 
   final Friend friend;
-  final VoidCallback? onChallenge;
   final VoidCallback? onNudge;
 
   @override
@@ -90,22 +84,11 @@ class FriendCard extends StatelessWidget {
                 ],
               ),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.flash_on),
-                  tooltip: 'Challenge',
-                  onPressed: onChallenge,
-                  iconSize: 20,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.notifications_active),
-                  tooltip: 'Nudge',
-                  onPressed: onNudge,
-                  iconSize: 20,
-                ),
-              ],
+            IconButton(
+              icon: const Icon(Icons.notifications_active),
+              tooltip: 'Nudge',
+              onPressed: onNudge,
+              iconSize: 20,
             ),
           ],
         ),

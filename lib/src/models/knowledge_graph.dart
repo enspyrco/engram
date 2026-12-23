@@ -2,29 +2,25 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:meta/meta.dart';
 
 import 'concept.dart';
+import 'concept_meeting.dart';
+import 'concept_schedule.dart';
 import 'document_metadata.dart';
-import 'quiz_item.dart';
 import 'relationship.dart';
 import 'topic.dart';
+
+/// Each schedule list's index by concept id, built once per list.
+final _schedulesByConcept = Expando<Map<String, ConceptSchedule>>();
 
 /// Result from a single document extraction.
 class ExtractionResult {
   const ExtractionResult({
     required this.concepts,
     required this.relationships,
-    required this.quizItems,
-    this.rejectedRubricCount = 0,
     this.rejectedPassageCount = 0,
   });
 
   final List<Concept> concepts;
   final List<Relationship> relationships;
-  final List<QuizItem> quizItems;
-
-  /// Quiz items Claude gave a rubric that `Rubric.parse` rejected. Those
-  /// cards have no rubric, the same as cards Claude gave none, so this count
-  /// is what tells a malformed rubric from an omitted one.
-  final int rejectedRubricCount;
 
   /// Relationship quotes that did not occur exactly once in the document,
   /// so no passage was kept for them.
@@ -39,11 +35,9 @@ typedef ExtractionPatch =
     ({
       List<Concept> concepts,
       List<Relationship> relationships,
-      List<QuizItem> quizItems,
       DocumentMetadata document,
       Set<String> removedConceptIds,
       Set<String> removedRelationshipIds,
-      Set<String> removedQuizItemIds,
     });
 
 @immutable
@@ -51,19 +45,22 @@ class KnowledgeGraph {
   KnowledgeGraph({
     List<Concept> concepts = const [],
     List<Relationship> relationships = const [],
-    List<QuizItem> quizItems = const [],
+    List<ConceptSchedule> conceptSchedules = const [],
+    List<ConceptMeeting> conceptMeetings = const [],
     List<DocumentMetadata> documentMetadata = const [],
     List<Topic> topics = const [],
   }) : concepts = IList(concepts),
        relationships = IList(relationships),
-       quizItems = IList(quizItems),
+       conceptSchedules = IList(conceptSchedules),
+       conceptMeetings = IList(conceptMeetings),
        documentMetadata = IList(documentMetadata),
        topics = IList(topics);
 
   const KnowledgeGraph._raw({
     required this.concepts,
     required this.relationships,
-    required this.quizItems,
+    required this.conceptSchedules,
+    required this.conceptMeetings,
     required this.documentMetadata,
     required this.topics,
   });
@@ -80,9 +77,14 @@ class KnowledgeGraph {
               ?.map((e) => Relationship.fromJson(e as Map<String, dynamic>))
               .toIList() ??
           const IListConst([]),
-      quizItems:
-          (json['quizItems'] as List<dynamic>?)
-              ?.map((e) => QuizItem.fromJson(e as Map<String, dynamic>))
+      conceptSchedules:
+          (json['conceptSchedules'] as List<dynamic>?)
+              ?.map((e) => ConceptSchedule.fromJson(e as Map<String, dynamic>))
+              .toIList() ??
+          const IListConst([]),
+      conceptMeetings:
+          (json['conceptMeetings'] as List<dynamic>?)
+              ?.map((e) => ConceptMeeting.fromJson(e as Map<String, dynamic>))
               .toIList() ??
           const IListConst([]),
       documentMetadata:
@@ -102,9 +104,25 @@ class KnowledgeGraph {
 
   final IList<Concept> concepts;
   final IList<Relationship> relationships;
-  final IList<QuizItem> quizItems;
+
+  /// One schedule per concept that has had a graded review.
+  final IList<ConceptSchedule> conceptSchedules;
+
+  /// Every time the learner met a concept in a walk.
+  final IList<ConceptMeeting> conceptMeetings;
   final IList<DocumentMetadata> documentMetadata;
   final IList<Topic> topics;
+
+  /// The schedule of [conceptId], or null for a new concept.
+  ConceptSchedule? scheduleOf(String conceptId) =>
+      (_schedulesByConcept[conceptSchedules] ??= {
+        for (final s in conceptSchedules) s.conceptId: s,
+      })[conceptId];
+
+  /// The ids of every concept the learner has met.
+  Set<String> get metConceptIds => {
+    for (final m in conceptMeetings) m.conceptId,
+  };
 
   /// Merge an extraction result into this graph, replacing data from the
   /// same document if it was previously ingested.
@@ -153,7 +171,6 @@ class KnowledgeGraph {
     // existing concept IDs from other documents (cross-document linking).
     final newConceptIds = result.concepts.map((c) => c.id).toSet();
     final newRelationshipIds = result.relationships.map((r) => r.id).toSet();
-    final newQuizItemIds = result.quizItems.map((q) => q.id).toSet();
 
     final extractedConcepts =
         result.concepts.map((c) => c.withSourceDocumentId(documentId)).toList();
@@ -178,18 +195,6 @@ class KnowledgeGraph {
                 !newRelationshipIds.contains(r.id),
           ),
           ...result.relationships,
-        ].lock;
-
-    final newQuizItems =
-        [
-          // Keep quiz items not referencing old concepts from this doc
-          // and not replaced by the new extraction.
-          ...quizItems.where(
-            (q) =>
-                !oldConceptIds.contains(q.conceptId) &&
-                !newQuizItemIds.contains(q.id),
-          ),
-          ...result.quizItems,
         ].lock;
 
     // Update or add document metadata — preserve existing collection info
@@ -222,14 +227,14 @@ class KnowledgeGraph {
       graph: KnowledgeGraph._raw(
         concepts: newConcepts,
         relationships: newRelationships,
-        quizItems: newQuizItems,
+        conceptSchedules: conceptSchedules,
+        conceptMeetings: conceptMeetings,
         documentMetadata: newMetadata,
         topics: topics,
       ),
       patch: (
         concepts: extractedConcepts,
         relationships: result.relationships,
-        quizItems: result.quizItems,
         document: meta,
         removedConceptIds: dropped(
           concepts.map((c) => c.id),
@@ -238,10 +243,6 @@ class KnowledgeGraph {
         removedRelationshipIds: dropped(
           relationships.map((r) => r.id),
           newRelationships.map((r) => r.id),
-        ),
-        removedQuizItemIds: dropped(
-          quizItems.map((q) => q.id),
-          newQuizItems.map((q) => q.id),
         ),
       ),
     );
@@ -271,37 +272,55 @@ class KnowledgeGraph {
     return KnowledgeGraph._raw(
       concepts: concepts,
       relationships: relationships,
-      quizItems: quizItems,
+      conceptSchedules: conceptSchedules,
+      conceptMeetings: conceptMeetings,
       documentMetadata: documentMetadata.replace(idx, updated),
       topics: topics,
     );
   }
 
-  /// Return a new graph with one quiz item replaced.
-  KnowledgeGraph withUpdatedQuizItem(QuizItem updated) {
-    final idx = quizItems.indexWhere((item) => item.id == updated.id);
-    if (idx < 0) return this;
+  /// Return a new graph with [schedule] added, or replacing its concept's
+  /// schedule.
+  KnowledgeGraph withConceptSchedule(ConceptSchedule schedule) {
+    final idx = conceptSchedules.indexWhere(
+      (s) => s.conceptId == schedule.conceptId,
+    );
     return KnowledgeGraph._raw(
       concepts: concepts,
       relationships: relationships,
-      quizItems: quizItems.replace(idx, updated),
+      conceptSchedules:
+          idx >= 0
+              ? conceptSchedules.replace(idx, schedule)
+              : conceptSchedules.add(schedule),
+      conceptMeetings: conceptMeetings,
+      documentMetadata: documentMetadata,
+      topics: topics,
+    );
+  }
+
+  /// Return a new graph with [meetings] added.
+  KnowledgeGraph withConceptMeetings(Iterable<ConceptMeeting> meetings) {
+    return KnowledgeGraph._raw(
+      concepts: concepts,
+      relationships: relationships,
+      conceptSchedules: conceptSchedules,
+      conceptMeetings: conceptMeetings.addAll(meetings),
       documentMetadata: documentMetadata,
       topics: topics,
     );
   }
 
   /// Add child concepts from a split operation. Purely additive — the parent
-  /// concept remains, children are added with "is part of" relationships,
-  /// and new quiz items are created for each child.
+  /// concept remains and children are added with "is part of" relationships.
   KnowledgeGraph withConceptSplit({
     required List<Concept> children,
     required List<Relationship> childRelationships,
-    required List<QuizItem> childQuizItems,
   }) {
     return KnowledgeGraph._raw(
       concepts: concepts.addAll(children),
       relationships: relationships.addAll(childRelationships),
-      quizItems: quizItems.addAll(childQuizItems),
+      conceptSchedules: conceptSchedules,
+      conceptMeetings: conceptMeetings,
       documentMetadata: documentMetadata,
       topics: topics,
     );
@@ -314,7 +333,8 @@ class KnowledgeGraph {
     return KnowledgeGraph._raw(
       concepts: concepts,
       relationships: relationships,
-      quizItems: quizItems,
+      conceptSchedules: conceptSchedules,
+      conceptMeetings: conceptMeetings,
       documentMetadata: documentMetadata,
       topics: newTopics,
     );
@@ -325,7 +345,8 @@ class KnowledgeGraph {
     return KnowledgeGraph._raw(
       concepts: concepts,
       relationships: relationships,
-      quizItems: quizItems,
+      conceptSchedules: conceptSchedules,
+      conceptMeetings: conceptMeetings,
       documentMetadata: documentMetadata,
       topics: topics.removeWhere((t) => t.id == topicId),
     );
@@ -334,7 +355,8 @@ class KnowledgeGraph {
   Map<String, dynamic> toJson() => {
     'concepts': concepts.map((c) => c.toJson()).toList(),
     'relationships': relationships.map((r) => r.toJson()).toList(),
-    'quizItems': quizItems.map((q) => q.toJson()).toList(),
+    'conceptSchedules': conceptSchedules.map((s) => s.toJson()).toList(),
+    'conceptMeetings': conceptMeetings.map((m) => m.toJson()).toList(),
     'documentMetadata': documentMetadata.map((m) => m.toJson()).toList(),
     'topics': topics.map((t) => t.toJson()).toList(),
   };

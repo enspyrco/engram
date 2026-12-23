@@ -116,20 +116,7 @@ class _ReviewingView extends ConsumerWidget {
                           .read(splitConceptProvider.notifier)
                           .toggleSubConcept(index),
                   title: Text(entry.concept.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(entry.concept.description),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${entry.quizItems.length} quiz item${entry.quizItems.length == 1 ? '' : 's'}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  isThreeLine: true,
+                  subtitle: Text(entry.concept.description),
                 ),
               );
             },

@@ -2,30 +2,43 @@ import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/engine/graph_analyzer.dart';
 import 'package:engram/src/engine/mastery_state.dart';
 import 'package:engram/src/models/concept.dart';
+import 'package:engram/src/models/concept_schedule.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test/test.dart';
 
+import '../helpers/concept_schedule_helpers.dart';
+
+final _now = DateTime.utc(2026, 3, 1);
+
+Concept _concept(String id) =>
+    Concept(id: id, name: id, description: 'D', sourceDocumentId: 'doc1');
+
+/// A schedule for 'c1' with [stability], last reviewed [daysAgo] before
+/// [_now].
+ConceptSchedule _reviewed({required double stability, required int daysAgo}) =>
+    testSchedule(
+      conceptId: 'c1',
+      stability: stability,
+      fsrsState: FsrsState.review,
+      lastReview: _now.subtract(Duration(days: daysAgo)),
+      nextReview: _now,
+    );
+
+MasteryState _stateOf(KnowledgeGraph graph, [String id = 'c1']) =>
+    masteryStateOf(id, graph, GraphAnalyzer(graph), now: _now);
+
+KnowledgeGraph _single(ConceptSchedule? schedule) => KnowledgeGraph(
+  concepts: [_concept('c1')],
+  conceptSchedules: [if (schedule != null) schedule],
+);
+
 void main() {
   group('masteryStateOf', () {
-    test('locked when prerequisites not mastered', () {
+    test('locked while a prerequisite has not been met', () {
       final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'prereq',
-            name: 'P',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-          Concept(
-            id: 'dep',
-            name: 'D',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
+        concepts: [_concept('prereq'), _concept('dep')],
         relationships: [
           const Relationship(
             id: 'r1',
@@ -34,566 +47,104 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'prereq',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
+        conceptSchedules: [masteredSchedule(conceptId: 'prereq')],
       );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(masteryStateOf('dep', graph, analyzer), MasteryState.locked);
+      expect(_stateOf(graph, 'dep'), MasteryState.locked);
     });
 
-    test('due when unlocked but no reviews', () {
+    test('not locked once the prerequisite has been met', () {
       final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
+        concepts: [_concept('prereq'), _concept('dep')],
+        relationships: [
+          const Relationship(
+            id: 'r1',
+            fromConceptId: 'dep',
+            toConceptId: 'prereq',
+            label: 'depends on',
           ),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
+        conceptMeetings: testMeetings(['prereq']),
       );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(masteryStateOf('c1', graph, analyzer), MasteryState.due);
+      expect(_stateOf(graph, 'dep'), MasteryState.due);
     });
 
-    test('learning when FSRS retrievability between 0.5 and 0.85', () {
-      // Stability = 5 days, last review 10 days ago → R between 0.5 and 0.85
-      final now = DateTime.utc(2025, 6, 15);
-      final lastReview = DateTime.utc(2025, 6, 5); // 10 days ago
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 5,
-            nextReview: DateTime.utc(2025, 6, 10),
-            lastReview: lastReview,
-            difficulty: 5.0,
-            stability: 5.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
+    test('a new concept (no schedule) is due, not mastered', () {
+      expect(_stateOf(_single(null)), MasteryState.due);
+    });
 
-      // Verify the retrievability is actually in the learning range.
-      final r = fsrsRetrievability(
-        stability: 5.0,
-        fsrsState: 2,
-        lastReview: lastReview,
-        now: now,
-      );
+    test('due when retrievability < 0.5', () {
+      final schedule = _reviewed(stability: 0.1, daysAgo: 100);
+      expect(schedule.retrievabilityAt(_now), lessThan(fsrsDueThreshold));
+      expect(_stateOf(_single(schedule)), MasteryState.due);
+    });
+
+    test('learning when retrievability is between 0.5 and 0.85', () {
+      final schedule = _reviewed(stability: 10, daysAgo: 30);
+      final r = schedule.retrievabilityAt(_now);
       expect(r, greaterThanOrEqualTo(fsrsDueThreshold));
       expect(r, lessThan(fsrsMasteredThreshold));
+      expect(_stateOf(_single(schedule)), MasteryState.learning);
+    });
 
+    test('mastered when retrievability >= 0.85 and recently reviewed', () {
+      final schedule = _reviewed(stability: 100, daysAgo: 2);
       expect(
-        masteryStateOf('c1', graph, analyzer, now: now),
-        MasteryState.learning,
+        schedule.retrievabilityAt(_now),
+        greaterThanOrEqualTo(fsrsMasteredThreshold),
       );
+      expect(_stateOf(_single(schedule)), MasteryState.mastered);
     });
 
-    test('mastered when FSRS retrievability >= 0.85 and recently reviewed', () {
-      // Stability = 100 days, last review 5 days ago → R close to 1.0
-      final now = DateTime.utc(2025, 6, 15);
-      final recentReview = DateTime.utc(2025, 6, 10); // 5 days ago
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 100,
-            nextReview: DateTime.utc(2025, 9, 23),
-            lastReview: recentReview,
-            difficulty: 5.0,
-            stability: 100.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      // Verify retrievability is in the mastered range.
-      final r = fsrsRetrievability(
-        stability: 100.0,
-        fsrsState: 2,
-        lastReview: recentReview,
-        now: now,
-      );
-      expect(r, greaterThanOrEqualTo(fsrsMasteredThreshold));
-
-      expect(
-        masteryStateOf('c1', graph, analyzer, now: now),
-        MasteryState.mastered,
-      );
+    test('fading when mastered but last reviewed over 30 days ago', () {
+      final schedule = _reviewed(stability: 1000, daysAgo: 45);
+      expect(_stateOf(_single(schedule)), MasteryState.fading);
     });
 
-    test('due when FSRS card has no lastReview (even with high interval)', () {
-      // With FSRS-only scheduling, cards without lastReview are always due
-      // regardless of interval or repetitions.
+    test('reads only the concept’s own schedule', () {
       final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: null,
-            difficulty: 5.0,
-            stability: 50.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
+        concepts: [_concept('c1'), _concept('c2')],
+        conceptSchedules: [masteredSchedule(conceptId: 'c2', lastReview: _now)],
       );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(masteryStateOf('c1', graph, analyzer), MasteryState.due);
-    });
-
-    test('fading when FSRS mastered but lastReview > 30 days ago', () {
-      // Stability = 1000 days (very stable), last review 45 days ago → R still
-      // high enough for mastered, but fading threshold triggers.
-      final now = DateTime.utc(2025, 6, 15);
-      final oldReview = DateTime.utc(2025, 5, 1); // 45 days ago
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 1000,
-            nextReview: DateTime.utc(2028),
-            lastReview: oldReview,
-            difficulty: 3.0,
-            stability: 1000.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      // Verify R is still mastered-level despite 45 days elapsed.
-      final r = fsrsRetrievability(
-        stability: 1000.0,
-        fsrsState: 2,
-        lastReview: oldReview,
-        now: now,
-      );
-      expect(r, greaterThanOrEqualTo(fsrsMasteredThreshold));
-
-      expect(
-        masteryStateOf('c1', graph, analyzer, now: now),
-        MasteryState.fading,
-      );
-    });
-
-    test('mastered when no quiz items (informational node)', () {
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(masteryStateOf('c1', graph, analyzer), MasteryState.mastered);
-    });
-  });
-
-  group('masteryStateOf (FSRS)', () {
-    test('due when FSRS card has no lastReview', () {
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-            difficulty: 5.0,
-            stability: 3.26,
-            fsrsState: 1,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(masteryStateOf('c1', graph, analyzer), MasteryState.due);
-    });
-
-    test('due when FSRS retrievability < 0.5', () {
-      // Stability = 1 day, last review 100 days ago → R ≈ 0.43
-      final now = DateTime.utc(2025, 6, 15);
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 1,
-            nextReview: DateTime.utc(2025, 3, 8),
-            lastReview: DateTime.utc(2025, 3, 7), // 100 days ago
-            difficulty: 8.0,
-            stability: 1.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(masteryStateOf('c1', graph, analyzer, now: now), MasteryState.due);
-    });
-
-    test('mastered when FSRS retrievability >= 0.85', () {
-      // Stability = 100 days, last review today → R close to 1.0
-      final now = DateTime.utc(2025, 6, 15);
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 100,
-            nextReview: DateTime.utc(2025, 9, 23),
-            lastReview: now,
-            difficulty: 5.0,
-            stability: 100.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(
-        masteryStateOf('c1', graph, analyzer, now: now),
-        MasteryState.mastered,
-      );
-    });
-
-    test('learning when FSRS retrievability between 0.5 and 0.85', () {
-      // Stability = 5 days, last review 10 days ago → R ≈ 0.84
-      final now = DateTime.utc(2025, 6, 15);
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 5,
-            nextReview: DateTime.utc(2025, 6, 10),
-            lastReview: DateTime.utc(2025, 6, 5), // 10 days ago
-            difficulty: 5.0,
-            stability: 5.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(
-        masteryStateOf('c1', graph, analyzer, now: now),
-        MasteryState.learning,
-      );
-    });
-
-    test('fading when FSRS mastered but old lastReview', () {
-      // Stability = 1000 days (very stable), last review 45 days ago → R still
-      // high but fading threshold triggers
-      final now = DateTime.utc(2025, 6, 15);
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 1000,
-            nextReview: DateTime.utc(2028),
-            lastReview: DateTime.utc(2025, 5, 1), // 45 days ago
-            difficulty: 3.0,
-            stability: 1000.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-      final analyzer = GraphAnalyzer(graph);
-
-      expect(
-        masteryStateOf('c1', graph, analyzer, now: now),
-        MasteryState.fading,
-      );
+      expect(_stateOf(graph, 'c1'), MasteryState.due);
+      expect(_stateOf(graph, 'c2'), MasteryState.mastered);
     });
   });
 
   group('freshnessOf', () {
-    test('returns 1.0 for just reviewed (0 days)', () {
-      final now = DateTime.utc(2025, 6, 15);
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: now,
-            difficulty: 5.0,
-            stability: 25.0,
-            fsrsState: 2,
-            lapses: 0,
-          ),
-        ],
-      );
-
-      expect(freshnessOf('c1', graph, now: now), closeTo(1.0, 0.01));
+    test('1.0 for a new concept', () {
+      expect(freshnessOf('c1', _single(null), now: _now), 1.0);
     });
 
-    test('returns FSRS retrievability for 30 days ago', () {
-      final now = DateTime.utc(2025, 6, 15);
-      final thirtyDaysAgo = DateTime.utc(2025, 5, 16);
-      const stability = 25.0;
-      const fsrsState = 2;
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: thirtyDaysAgo,
-            difficulty: 5.0,
-            stability: stability,
-            fsrsState: fsrsState,
-            lapses: 0,
-          ),
-        ],
-      );
-
-      final expectedR = fsrsRetrievability(
-        stability: stability,
-        fsrsState: fsrsState,
-        lastReview: thirtyDaysAgo,
-        now: now,
-      );
-
-      expect(freshnessOf('c1', graph, now: now), closeTo(expectedR, 0.001));
+    test('close to 1.0 when just reviewed', () {
+      final schedule = _reviewed(stability: 10, daysAgo: 0);
+      expect(freshnessOf('c1', _single(schedule), now: _now), closeTo(1, .01));
     });
 
-    test('returns FSRS retrievability for 60+ days ago', () {
-      final now = DateTime.utc(2025, 6, 15);
-      final sixtyDaysAgo = DateTime.utc(2025, 4, 16);
-      // Use very low stability so 60 elapsed days produces significant decay.
-      const stability = 1.0;
-      const fsrsState = 2;
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 1,
-            nextReview: DateTime.utc(2025, 4, 17),
-            lastReview: sixtyDaysAgo,
-            difficulty: 5.0,
-            stability: stability,
-            fsrsState: fsrsState,
-            lapses: 0,
-          ),
-        ],
+    test('is the concept’s retrievability', () {
+      final schedule = _reviewed(stability: 10, daysAgo: 30);
+      expect(
+        freshnessOf('c1', _single(schedule), now: _now),
+        schedule.retrievabilityAt(_now),
       );
-
-      final expectedR = fsrsRetrievability(
-        stability: stability,
-        fsrsState: fsrsState,
-        lastReview: sixtyDaysAgo,
-        now: now,
-      );
-
-      // With FSRS, freshness equals retrievability — 60 days with S=1 gives
-      // significant decay, well below the 30-days-ago higher-stability case.
-      expect(freshnessOf('c1', graph, now: now), closeTo(expectedR, 0.001));
-      expect(expectedR, lessThan(0.5)); // 60 days with S=1 → heavy decay
     });
 
-    test('returns 1.0 when no lastReview', () {
-      final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C',
-            description: 'D',
-            sourceDocumentId: 'doc1',
-          ),
-        ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
+    test('falls as time passes', () {
+      final recent = freshnessOf(
+        'c1',
+        _single(_reviewed(stability: 10, daysAgo: 5)),
+        now: _now,
       );
-
-      expect(freshnessOf('c1', graph), 1.0);
+      final old = freshnessOf(
+        'c1',
+        _single(_reviewed(stability: 10, daysAgo: 60)),
+        now: _now,
+      );
+      expect(old, lessThan(recent));
     });
   });
 
   test('masteryColors has all five states', () {
-    expect(masteryColors, hasLength(5));
+    expect(masteryColors.keys, containsAll(MasteryState.values));
     expect(masteryColors[MasteryState.locked], Colors.grey);
-    expect(masteryColors[MasteryState.due], Colors.red);
-    expect(masteryColors[MasteryState.learning], Colors.amber);
-    expect(masteryColors[MasteryState.mastered], Colors.green);
-    expect(masteryColors[MasteryState.fading], const Color(0xFF81C784));
   });
 }

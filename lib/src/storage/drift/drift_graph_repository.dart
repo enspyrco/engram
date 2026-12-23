@@ -4,8 +4,9 @@ import 'package:drift/drift.dart';
 import '../../crdt/graph_changeset.dart';
 import '../../crdt/hlc_manager.dart';
 import '../../models/concept.dart';
+import '../../models/concept_meeting.dart';
+import '../../models/concept_schedule.dart';
 import '../../models/knowledge_graph.dart';
-import '../../models/quiz_item.dart';
 import '../../models/relationship.dart';
 import '../../models/topic.dart';
 import '../graph_repository.dart';
@@ -16,7 +17,7 @@ import 'engram_database.dart';
 ///
 /// Primary storage for unauthenticated/offline users. Provides reactive
 /// [watch] via Drift's table-update streams and efficient single-row
-/// updates for quiz reviews.
+/// writes for concept reviews and meetings.
 ///
 /// All write operations run inside transactions so [watch] listeners see
 /// atomic updates. Each write touches only the rows it names and stamps
@@ -59,22 +60,24 @@ class DriftGraphRepository extends GraphRepository {
         ..where((t) => t.isDeleted.equals(false))).get(), // 0
       (_db.select(_db.driftRelationships)
         ..where((t) => t.isDeleted.equals(false))).get(), // 1
-      (_db.select(_db.driftQuizItems)
+      (_db.select(_db.conceptSchedules)
         ..where((t) => t.isDeleted.equals(false))).get(), // 2
+      _db.select(_db.conceptMeetings).get(), // 3
       (_db.select(_db.driftDocuments)
-        ..where((t) => t.isDeleted.equals(false))).get(), // 3
-      (_db.select(_db.driftTopics)
         ..where((t) => t.isDeleted.equals(false))).get(), // 4
-      (_db.select(_db.driftTopicDocuments)
+      (_db.select(_db.driftTopics)
         ..where((t) => t.isDeleted.equals(false))).get(), // 5
+      (_db.select(_db.driftTopicDocuments)
+        ..where((t) => t.isDeleted.equals(false))).get(), // 6
     ]);
 
     final conceptRows = results[0] as List<DriftConcept>;
     final relationshipRows = results[1] as List<DriftRelationship>;
-    final quizItemRows = results[2] as List<DriftQuizItem>;
-    final documentRows = results[3] as List<DriftDocument>;
-    final topicRows = results[4] as List<DriftTopic>;
-    final topicDocRows = results[5] as List<DriftTopicDocument>;
+    final scheduleRows = results[2] as List<ConceptScheduleRow>;
+    final meetingRows = results[3] as List<ConceptMeetingRow>;
+    final documentRows = results[4] as List<DriftDocument>;
+    final topicRows = results[5] as List<DriftTopic>;
+    final topicDocRows = results[6] as List<DriftTopicDocument>;
 
     // Group topic-document join rows by topicId for efficient reconstruction.
     final topicDocMap = <String, Set<String>>{};
@@ -85,7 +88,8 @@ class DriftGraphRepository extends GraphRepository {
     return KnowledgeGraph(
       concepts: conceptRows.map((r) => r.toDomain()).toList(),
       relationships: relationshipRows.map((r) => r.toDomain()).toList(),
-      quizItems: quizItemRows.map((r) => r.toDomain()).toList(),
+      conceptSchedules: scheduleRows.map((r) => r.toDomain()).nonNulls.toList(),
+      conceptMeetings: meetingRows.map((r) => r.toDomain()).nonNulls.toList(),
       documentMetadata: documentRows.map((r) => r.toDomain()).toList(),
       topics:
           topicRows
@@ -120,8 +124,12 @@ class DriftGraphRepository extends GraphRepository {
           graph.relationships.map((r) => r.toCompanion(hlc: hlc)).toList(),
         );
         batch.insertAll(
-          _db.driftQuizItems,
-          graph.quizItems.map((q) => q.toCompanion(hlc: hlc)).toList(),
+          _db.conceptSchedules,
+          graph.conceptSchedules.map((s) => s.toCompanion(hlc: hlc)).toList(),
+        );
+        batch.insertAll(
+          _db.conceptMeetings,
+          graph.conceptMeetings.map((m) => m.toCompanion(hlc: hlc)).toList(),
         );
         batch.insertAll(
           _db.driftDocuments,
@@ -150,7 +158,8 @@ class DriftGraphRepository extends GraphRepository {
     final tables = <TableInfo<Table, Object?>>[
       _db.driftConcepts,
       _db.driftRelationships,
-      _db.driftQuizItems,
+      _db.conceptSchedules,
+      _db.conceptMeetings,
       _db.driftDocuments,
       _db.driftTopics,
       _db.driftTopicDocuments,
@@ -188,11 +197,6 @@ class DriftGraphRepository extends GraphRepository {
           patch.relationships.map((r) => r.toCompanion(hlc: hlc)).toList(),
           mode: InsertMode.insertOrReplace,
         );
-        batch.insertAll(
-          _db.driftQuizItems,
-          patch.quizItems.map((q) => q.toCompanion(hlc: hlc)).toList(),
-          mode: InsertMode.insertOrReplace,
-        );
         batch.insert(
           _db.driftDocuments,
           patch.document.toCompanion(hlc: hlc),
@@ -213,11 +217,6 @@ class DriftGraphRepository extends GraphRepository {
           isDeleted: const Value(true),
           hlc: Value(hlc),
         ),
-      );
-      await (_db.update(_db.driftQuizItems)..where(
-        (t) => t.isDeleted.equals(false) & t.id.isIn(patch.removedQuizItemIds),
-      )).write(
-        DriftQuizItemsCompanion(isDeleted: const Value(true), hlc: Value(hlc)),
       );
     });
   }
@@ -310,14 +309,25 @@ class DriftGraphRepository extends GraphRepository {
   }
 
   // -------------------------------------------------------------------------
-  // updateQuizItem — O(1) single-row write
+  // concept schedules and meetings — single-row writes
   // -------------------------------------------------------------------------
 
   @override
-  Future<void> updateQuizItem(QuizItem item) async {
+  Future<void> saveConceptSchedule(ConceptSchedule schedule) async {
     await _db
-        .into(_db.driftQuizItems)
-        .insertOnConflictUpdate(item.toCompanion(hlc: _stampHlc()));
+        .into(_db.conceptSchedules)
+        .insertOnConflictUpdate(schedule.toCompanion(hlc: _stampHlc()));
+  }
+
+  @override
+  Future<void> addConceptMeetings(List<ConceptMeeting> meetings) async {
+    final hlc = _stampHlc();
+    await _db.batch((batch) {
+      batch.insertAll(
+        _db.conceptMeetings,
+        meetings.map((m) => m.toCompanion(hlc: hlc)).toList(),
+      );
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -328,7 +338,6 @@ class DriftGraphRepository extends GraphRepository {
   Future<void> saveSplitData({
     required List<Concept> concepts,
     required List<Relationship> relationships,
-    required List<QuizItem> quizItems,
   }) async {
     final hlc = _stampHlc();
     await _db.batch((batch) {
@@ -342,11 +351,6 @@ class DriftGraphRepository extends GraphRepository {
         relationships.map((r) => r.toCompanion(hlc: hlc)).toList(),
         mode: InsertMode.insertOrReplace,
       );
-      batch.insertAll(
-        _db.driftQuizItems,
-        quizItems.map((q) => q.toCompanion(hlc: hlc)).toList(),
-        mode: InsertMode.insertOrReplace,
-      );
     });
   }
 
@@ -357,7 +361,7 @@ class DriftGraphRepository extends GraphRepository {
   /// Emits the full [KnowledgeGraph] on initial subscription and whenever
   /// any table changes.
   ///
-  /// Uses Drift's [tableUpdates] to listen for changes across all 6 tables,
+  /// Uses Drift's [tableUpdates] to listen for changes across all tables,
   /// then re-loads the entire graph. This is simple and correct — SQLite
   /// reads are fast enough that a full reload on each change is fine for
   /// the expected data sizes (hundreds to low thousands of rows).
@@ -372,7 +376,8 @@ class DriftGraphRepository extends GraphRepository {
           TableUpdateQuery.onAllTables([
             _db.driftConcepts,
             _db.driftRelationships,
-            _db.driftQuizItems,
+            _db.conceptSchedules,
+            _db.conceptMeetings,
             _db.driftDocuments,
             _db.driftTopics,
             _db.driftTopicDocuments,
@@ -401,7 +406,9 @@ class DriftGraphRepository extends GraphRepository {
         ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get(),
       (_db.select(_db.driftRelationships)
         ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get(),
-      (_db.select(_db.driftQuizItems)
+      (_db.select(_db.conceptSchedules)
+        ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get(),
+      (_db.select(_db.conceptMeetings)
         ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get(),
       (_db.select(_db.driftDocuments)
         ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get(),
@@ -414,10 +421,11 @@ class DriftGraphRepository extends GraphRepository {
     return GraphChangeset(
       concepts: results[0] as List<DriftConcept>,
       relationships: results[1] as List<DriftRelationship>,
-      quizItems: results[2] as List<DriftQuizItem>,
-      documents: results[3] as List<DriftDocument>,
-      topics: results[4] as List<DriftTopic>,
-      topicDocuments: results[5] as List<DriftTopicDocument>,
+      conceptSchedules: results[2] as List<ConceptScheduleRow>,
+      conceptMeetings: results[3] as List<ConceptMeetingRow>,
+      documents: results[4] as List<DriftDocument>,
+      topics: results[5] as List<DriftTopic>,
+      topicDocuments: results[6] as List<DriftTopicDocument>,
     );
   }
 
@@ -474,16 +482,28 @@ class DriftGraphRepository extends GraphRepository {
         table: _db.driftRelationships,
         hlcManager: hlcManager,
       );
-      written += await _batchMerge<DriftQuizItem>(
-        incoming: changeset.quizItems,
-        keyOf: (q) => q.id,
-        hlcOf: (q) => q.hlc,
-        companionOf: (q) => q.toInsertCompanion(),
+      written += await _batchMerge<ConceptScheduleRow>(
+        incoming: changeset.conceptSchedules,
+        keyOf: (s) => s.conceptId,
+        hlcOf: (s) => s.hlc,
+        companionOf: (s) => s.toInsertCompanion(),
         selectByKeys:
             (keys) =>
-                (_db.select(_db.driftQuizItems)
+                (_db.select(_db.conceptSchedules)
+                  ..where((t) => t.conceptId.isIn(keys))).get(),
+        table: _db.conceptSchedules,
+        hlcManager: hlcManager,
+      );
+      written += await _batchMerge<ConceptMeetingRow>(
+        incoming: changeset.conceptMeetings,
+        keyOf: (m) => m.id,
+        hlcOf: (m) => m.hlc,
+        companionOf: (m) => m.toInsertCompanion(),
+        selectByKeys:
+            (keys) =>
+                (_db.select(_db.conceptMeetings)
                   ..where((t) => t.id.isIn(keys))).get(),
-        table: _db.driftQuizItems,
+        table: _db.conceptMeetings,
         hlcManager: hlcManager,
       );
       written += await _batchMerge<DriftDocument>(
@@ -646,7 +666,8 @@ class DriftGraphRepository extends GraphRepository {
     final results = await Future.wait([
       _maxHlc('drift_concepts'),
       _maxHlc('drift_relationships'),
-      _maxHlc('drift_quiz_items'),
+      _maxHlc('concept_schedules'),
+      _maxHlc('concept_meetings'),
       _maxHlc('drift_documents'),
       _maxHlc('drift_topics'),
       _maxHlc('drift_topic_documents'),

@@ -1,7 +1,6 @@
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/storage/firestore_graph_repository.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -36,9 +35,6 @@ void main() {
     for (final rel in graph.relationships) {
       await graphDoc.collection('relationships').doc(rel.id).set(rel.toJson());
     }
-    for (final item in graph.quizItems) {
-      await graphDoc.collection('quizItems').doc(item.id).set(item.toJson());
-    }
     for (final meta in graph.documentMetadata) {
       await graphDoc
           .collection('documents')
@@ -71,14 +67,6 @@ void main() {
           label: 'used by',
         ),
       ],
-      quizItems: [
-        QuizItem.newCard(
-          id: 'q1',
-          conceptId: 'c1',
-          question: 'What is Docker?',
-          answer: 'A container runtime',
-        ),
-      ],
       documentMetadata: [
         DocumentMetadata(
           documentId: 'doc1',
@@ -95,7 +83,8 @@ void main() {
       final graph = await loader.load();
       expect(graph.concepts, isEmpty);
       expect(graph.relationships, isEmpty);
-      expect(graph.quizItems, isEmpty);
+      expect(graph.conceptSchedules, isEmpty);
+      expect(graph.conceptMeetings, isEmpty);
       expect(graph.documentMetadata, isEmpty);
     });
 
@@ -106,7 +95,6 @@ void main() {
       expect(loaded.concepts, hasLength(2));
       expect(loaded.concepts.first.id, 'c1');
       expect(loaded.relationships, hasLength(1));
-      expect(loaded.quizItems, hasLength(1));
       expect(loaded.documentMetadata, hasLength(1));
     });
 

@@ -2,9 +2,9 @@ import 'package:drift/drift.dart';
 
 import '../../models/concept.dart';
 import '../../models/document_metadata.dart';
-import '../../models/quiz_item.dart';
+import '../../models/concept_meeting.dart';
+import '../../models/concept_schedule.dart';
 import '../../models/relationship.dart';
-import '../../models/rubric.dart';
 import '../../models/topic.dart';
 import 'engram_database.dart';
 
@@ -126,91 +126,106 @@ extension DriftRelationshipToDomain on DriftRelationship {
 }
 
 // ---------------------------------------------------------------------------
-// QuizItem ↔ DriftQuizItem
+// ConceptSchedule ↔ ConceptScheduleRow
 // ---------------------------------------------------------------------------
 
-/// Maps a domain [QuizItem] to a Drift companion for insertion.
+/// Maps a [ConceptSchedule] to a Drift companion for insertion.
 ///
-/// DateTime fields are stored as ISO 8601 strings in the database because
-/// Drift's TEXT columns handle them naturally and it keeps the schema simple
-/// for CRDT sync (string comparison works for HLC timestamps too).
-extension QuizItemToCompanion on QuizItem {
-  DriftQuizItemsCompanion toCompanion({String hlc = ''}) {
-    return DriftQuizItemsCompanion.insert(
-      id: id,
-      conceptId: conceptId,
-      question: question,
-      answer: answer,
-      interval: interval,
-      nextReview: nextReview.toIso8601String(),
-      lastReview:
-          lastReview != null
-              ? Value(lastReview!.toIso8601String())
-              : const Value.absent(),
-      difficulty: difficulty != null ? Value(difficulty) : const Value.absent(),
-      stability: stability != null ? Value(stability) : const Value.absent(),
-      fsrsState: fsrsState != null ? Value(fsrsState) : const Value.absent(),
-      lapses: lapses != null ? Value(lapses) : const Value.absent(),
-      predictedDifficulty:
-          predictedDifficulty != null
-              ? Value(predictedDifficulty)
-              : const Value.absent(),
-      reviewCount: Value(reviewCount),
-      rubric: Value(rubric?.criteria),
-      hlc: Value(hlc),
-    );
-  }
+/// DateTime fields are stored as ISO 8601 strings.
+extension ConceptScheduleToCompanion on ConceptSchedule {
+  ConceptSchedulesCompanion toCompanion({String hlc = ''}) =>
+      ConceptSchedulesCompanion.insert(
+        conceptId: conceptId,
+        difficulty: difficulty,
+        stability: stability,
+        fsrsState: fsrsState,
+        lapses: lapses,
+        lastReview: lastReview.toIso8601String(),
+        nextReview: nextReview.toIso8601String(),
+        reviewCount: reviewCount,
+        hlc: Value(hlc),
+      );
 }
 
-/// Maps a Drift row back to a domain [QuizItem].
-///
-/// Constructs the [QuizItem] directly (not via `fromJson`) since Drift
-/// data is already FSRS-ready — no auto-migration needed.
-extension DriftQuizItemToDomain on DriftQuizItem {
-  QuizItem toDomain() {
-    return QuizItem(
-      id: id,
+/// Maps a Drift row back to a [ConceptSchedule].
+extension ConceptScheduleRowToDomain on ConceptScheduleRow {
+  /// The schedule this row holds, or null if the row is not a valid one.
+  ConceptSchedule? toDomain() => switch ((
+    DateTime.tryParse(lastReview),
+    DateTime.tryParse(nextReview),
+  )) {
+    (final DateTime last, final DateTime next) => ConceptSchedule.parse(
       conceptId: conceptId,
-      question: question,
-      answer: answer,
-      interval: interval,
-      nextReview: DateTime.parse(nextReview),
-      lastReview: lastReview != null ? DateTime.parse(lastReview!) : null,
       difficulty: difficulty,
       stability: stability,
-      fsrsState: fsrsState,
+      fsrsState: fsrsState.value,
       lapses: lapses,
-      predictedDifficulty: predictedDifficulty,
+      lastReview: last,
+      nextReview: next,
       reviewCount: reviewCount,
-      rubric: Rubric.parse(rubric?.unlock),
-    );
-  }
+    ),
+    _ => null,
+  };
 
   /// Produces a companion preserving all columns including `hlc` and
   /// `isDeleted` for CRDT merge.
-  DriftQuizItemsCompanion toInsertCompanion() => DriftQuizItemsCompanion.insert(
-    id: id,
-    conceptId: conceptId,
-    question: question,
-    answer: answer,
-    interval: interval,
-    nextReview: nextReview,
-    lastReview: lastReview != null ? Value(lastReview) : const Value.absent(),
-    difficulty: difficulty != null ? Value(difficulty) : const Value.absent(),
-    stability: stability != null ? Value(stability) : const Value.absent(),
-    fsrsState: fsrsState != null ? Value(fsrsState) : const Value.absent(),
-    lapses: lapses != null ? Value(lapses) : const Value.absent(),
-    predictedDifficulty:
-        predictedDifficulty != null
-            ? Value(predictedDifficulty)
-            : const Value.absent(),
-    reviewCount: Value(reviewCount),
-    rubric: Value(rubric),
-    hlc: Value(hlc),
-    isDeleted: Value(isDeleted),
-  );
+  ConceptSchedulesCompanion toInsertCompanion() =>
+      ConceptSchedulesCompanion.insert(
+        conceptId: conceptId,
+        difficulty: difficulty,
+        stability: stability,
+        fsrsState: fsrsState,
+        lapses: lapses,
+        lastReview: lastReview,
+        nextReview: nextReview,
+        reviewCount: reviewCount,
+        hlc: Value(hlc),
+        isDeleted: Value(isDeleted),
+      );
 }
 
+// ---------------------------------------------------------------------------
+// ConceptMeeting ↔ ConceptMeetingRow
+// ---------------------------------------------------------------------------
+
+/// Maps a [ConceptMeeting] to a Drift companion for insertion.
+extension ConceptMeetingToCompanion on ConceptMeeting {
+  ConceptMeetingsCompanion toCompanion({String hlc = ''}) =>
+      ConceptMeetingsCompanion.insert(
+        id: id,
+        conceptId: conceptId,
+        metAt: metAt.toIso8601String(),
+        kind: kind,
+        hlc: Value(hlc),
+      );
+}
+
+/// Maps a Drift row back to a [ConceptMeeting].
+extension ConceptMeetingRowToDomain on ConceptMeetingRow {
+  /// The meeting this row holds, or null if its time does not parse.
+  ConceptMeeting? toDomain() => switch (DateTime.tryParse(metAt)) {
+    final DateTime at => ConceptMeeting(
+      id: id,
+      conceptId: conceptId,
+      metAt: at,
+      kind: kind,
+    ),
+    null => null,
+  };
+
+  /// Produces a companion preserving all columns including `hlc` for CRDT
+  /// merge.
+  ConceptMeetingsCompanion toInsertCompanion() =>
+      ConceptMeetingsCompanion.insert(
+        id: id,
+        conceptId: conceptId,
+        metAt: metAt,
+        kind: kind,
+        hlc: Value(hlc),
+      );
+}
+
+// ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // DocumentMetadata ↔ DriftDocument
 // ---------------------------------------------------------------------------

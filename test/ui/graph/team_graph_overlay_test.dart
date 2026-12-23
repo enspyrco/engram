@@ -4,12 +4,13 @@ import 'package:engram/src/models/detailed_mastery_snapshot.dart';
 import 'package:engram/src/models/friend.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/mastery_snapshot.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/ui/graph/force_directed_graph_widget.dart';
 import 'package:engram/src/ui/graph/team_node.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('ForceDirectedGraphWidget with team nodes', () {
@@ -37,14 +38,7 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       final teamNodes = [
@@ -97,14 +91,7 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       // Same team node instance persists across rebuilds (like in production).
@@ -152,7 +139,7 @@ void main() {
             label: 'depends on',
           ),
         ],
-        quizItems: graph1.quizItems.toList(),
+        conceptSchedules: graph1.conceptSchedules.toList(),
       );
 
       // Re-pump with updated graph — triggers didUpdateWidget → _buildGraph.
@@ -185,14 +172,7 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
       );
 
       await tester.pumpWidget(

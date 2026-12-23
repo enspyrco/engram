@@ -1,13 +1,14 @@
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/providers/collection_filter_provider.dart';
 import 'package:engram/src/providers/filtered_graph_provider.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 /// A graph spanning two collections for testing filter behavior.
 KnowledgeGraph _twoCollectionGraph() {
@@ -38,10 +39,11 @@ KnowledgeGraph _twoCollectionGraph() {
         label: 'relates to',
       ),
     ],
-    quizItems: [
-      QuizItem.newCard(id: 'q1', conceptId: 'c1', question: 'Q1', answer: 'A1'),
-      QuizItem.newCard(id: 'q2', conceptId: 'c3', question: 'Q2', answer: 'A2'),
+    conceptSchedules: [
+      masteredSchedule(conceptId: 'c1'),
+      testSchedule(conceptId: 'c3'),
     ],
+    conceptMeetings: testMeetings(['c1', 'c3']),
     documentMetadata: [
       DocumentMetadata(
         documentId: 'd1',
@@ -90,7 +92,8 @@ void main() {
       expect(filtered, isNotNull);
       expect(filtered!.concepts.length, 3);
       expect(filtered.relationships.length, 2);
-      expect(filtered.quizItems.length, 2);
+      expect(filtered.conceptSchedules.length, 2);
+      expect(filtered.conceptMeetings.length, 2);
     });
 
     test('filters to selected collection', () async {
@@ -115,15 +118,27 @@ void main() {
       expect(filtered.relationships.first.id, 'r1');
     });
 
-    test('filters quiz items to collection concepts', () async {
+    test('filters schedules to collection concepts', () async {
       final graph = _twoCollectionGraph();
       final container = buildContainer(graph, collectionId: 'colB');
       await container.read(knowledgeGraphProvider.future);
 
       final filtered = container.read(filteredGraphProvider)!;
-      expect(filtered.quizItems.length, 1);
-      expect(filtered.quizItems.first.conceptId, 'c3');
+      expect(filtered.conceptSchedules.length, 1);
+      expect(filtered.conceptSchedules.first.conceptId, 'c3');
     });
+
+    test(
+      'keeps every meeting, since a prerequisite met anywhere counts',
+      () async {
+        final graph = _twoCollectionGraph();
+        final container = buildContainer(graph, collectionId: 'colB');
+        await container.read(knowledgeGraphProvider.future);
+
+        final filtered = container.read(filteredGraphProvider)!;
+        expect(filtered.metConceptIds, {'c1', 'c3'});
+      },
+    );
 
     test('filters document metadata to collection', () async {
       final graph = _twoCollectionGraph();
@@ -143,7 +158,7 @@ void main() {
       final filtered = container.read(filteredGraphProvider)!;
       expect(filtered.concepts.length, 0);
       expect(filtered.relationships.length, 0);
-      expect(filtered.quizItems.length, 0);
+      expect(filtered.conceptSchedules.length, 0);
     });
 
     test('returns null when graph is null', () {
@@ -183,6 +198,7 @@ void main() {
 
       final stats = container.read(filteredStatsProvider);
       expect(stats.concepts, 2); // Docker, K8s
+      expect(stats.mastered, 1); // Docker
       expect(stats.due, greaterThanOrEqualTo(0));
     });
   });

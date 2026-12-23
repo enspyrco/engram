@@ -17,7 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-import '../helpers/quiz_item_helpers.dart';
+import '../helpers/concept_schedule_helpers.dart';
 
 class MockNodeIdRepository extends Mock implements NodeIdRepository {}
 
@@ -319,11 +319,7 @@ void main() {
       await driftRepo.applyExtraction(
         seeded
             .withExtraction(
-              const ExtractionResult(
-                concepts: [],
-                relationships: [],
-                quizItems: [],
-              ),
+              const ExtractionResult(concepts: [], relationships: []),
               documentId: 'doc-c-old',
               documentTitle: 'Old',
               updatedAt: '2026-01-02T00:00:00.000Z',
@@ -331,14 +327,14 @@ void main() {
             .patch,
       );
       // A writes something newer and syncs alone, twice.
-      await driftRepo.updateQuizItem(testQuizItem(id: 'q-later'));
+      await driftRepo.saveConceptSchedule(testSchedule(conceptId: 'c-later'));
       final notifier = container.read(crdtSyncProvider.notifier);
       await notifier.sync();
       await notifier.sync();
 
       // B makes a real write after the deletion, so its push carries a clock
       // past the tombstone alongside its older live copy of c-old.
-      await b.repo.updateQuizItem(testQuizItem(id: 'q-B'));
+      await b.repo.saveConceptSchedule(testSchedule(conceptId: 'c-B'));
       await b.sync();
       await notifier.sync();
       await b.sync();
@@ -378,7 +374,8 @@ void main() {
       // A syncs alone, twice, then is lost.
       final a = await _Device.open(firestore, userId, 'device-lost');
       await a.repo.seedEmpty(_graphWith('from-A'));
-      await a.repo.updateQuizItem(testQuizItem(id: 'q-A'));
+      await a.repo.saveConceptSchedule(testSchedule(conceptId: 'from-A'));
+      await a.repo.addConceptMeetings([testMeeting('from-A')]);
       await a.sync();
       await a.sync();
       await a.close();
@@ -388,7 +385,8 @@ void main() {
 
       final restored = await b.repo.load();
       expect(restored.concepts.map((c) => c.id), ['from-A']);
-      expect(restored.quizItems.map((q) => q.id), ['q-A']);
+      expect(restored.conceptSchedules.map((s) => s.conceptId), ['from-A']);
+      expect(restored.conceptMeetings, [testMeeting('from-A')]);
       await b.close();
     });
 
@@ -416,7 +414,6 @@ void main() {
                   ),
                 ],
                 relationships: const [],
-                quizItems: const [],
               ),
               documentId: 'doc-c-old',
               documentTitle: 'Old',
@@ -430,11 +427,7 @@ void main() {
       await driftRepo.applyExtraction(
         onA
             .withExtraction(
-              const ExtractionResult(
-                concepts: [],
-                relationships: [],
-                quizItems: [],
-              ),
+              const ExtractionResult(concepts: [], relationships: []),
               documentId: 'doc-c-old',
               documentTitle: 'Old',
               updatedAt: '2026-01-03T00:00:00.000Z',
@@ -462,7 +455,8 @@ void main() {
         'its own work', () async {
       final before = await _Device.open(firestore, userId, 'device-reset');
       await before.repo.seedEmpty(_graphWith('mine'));
-      await before.repo.updateQuizItem(testQuizItem(id: 'q-mine'));
+      await before.repo.saveConceptSchedule(testSchedule(conceptId: 'mine'));
+      await before.repo.addConceptMeetings([testMeeting('mine')]);
       await before.sync();
       await before.close();
 
@@ -471,7 +465,8 @@ void main() {
 
       final restored = await after.repo.load();
       expect(restored.concepts.map((c) => c.id), ['mine']);
-      expect(restored.quizItems.map((q) => q.id), ['q-mine']);
+      expect(restored.conceptSchedules.map((s) => s.conceptId), ['mine']);
+      expect(restored.metConceptIds, {'mine'});
       await after.close();
     });
 

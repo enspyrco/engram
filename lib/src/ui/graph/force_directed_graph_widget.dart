@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../engine/force_directed_layout.dart';
 import '../../engine/graph_analyzer.dart';
 import '../../engine/mastery_state.dart';
+import '../../models/concept.dart';
 import '../../models/knowledge_graph.dart';
 import '../../models/network_health.dart';
 import 'catastrophe_painter.dart';
@@ -48,6 +49,7 @@ class ForceDirectedGraphWidget extends StatefulWidget {
     this.glowNodeIds = const {},
     this.sustainedGlowMap = const {},
     this.onGlowComplete,
+    this.onSplitConcept,
     this.onDebugTick,
     this.layoutWidth,
     this.layoutHeight,
@@ -96,6 +98,10 @@ class ForceDirectedGraphWidget extends StatefulWidget {
 
   /// Called when the glow animation finishes, so the caller can clear state.
   final VoidCallback? onGlowComplete;
+
+  /// Called when the learner asks to split a tapped concept. When null, the
+  /// concept panel offers no split.
+  final void Function(Concept concept)? onSplitConcept;
 
   /// Optional callback fired each animation tick with layout debug info.
   /// Used by GraphLabScreen to display temperature, pinned count, etc.
@@ -599,7 +605,16 @@ class _ForceDirectedGraphWidgetState extends State<ForceDirectedGraphWidget>
             child: Material(
               elevation: 0,
               color: Colors.transparent,
-              child: _NodePanel(node: node),
+              child: _NodePanel(
+                node: node,
+                onSplit: switch (widget.onSplitConcept) {
+                  final split? => () {
+                    _removeOverlay();
+                    split(node.concept);
+                  },
+                  null => null,
+                },
+              ),
             ),
           ),
     );
@@ -748,9 +763,10 @@ class _ForceDirectedGraphWidgetState extends State<ForceDirectedGraphWidget>
 
 /// Hover/tap card showing concept details.
 class _NodePanel extends StatelessWidget {
-  const _NodePanel({required this.node});
+  const _NodePanel({required this.node, this.onSplit});
 
   final GraphNode node;
+  final VoidCallback? onSplit;
 
   @override
   Widget build(BuildContext context) {
@@ -819,6 +835,12 @@ class _NodePanel extends StatelessWidget {
                 ],
               ],
             ),
+            if (onSplit case final split?)
+              TextButton.icon(
+                onPressed: split,
+                icon: const Icon(Icons.call_split, size: 16),
+                label: const Text('Split into sub-concepts'),
+              ),
           ],
         ),
       ),

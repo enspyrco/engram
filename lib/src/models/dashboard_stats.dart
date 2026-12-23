@@ -8,7 +8,6 @@ class DashboardStats {
     this.documentCount = 0,
     this.conceptCount = 0,
     this.relationshipCount = 0,
-    this.quizItemCount = 0,
     this.newCount = 0,
     this.learningCount = 0,
     this.masteredCount = 0,
@@ -22,7 +21,6 @@ class DashboardStats {
   final int documentCount;
   final int conceptCount;
   final int relationshipCount;
-  final int quizItemCount;
   final int newCount;
   final int learningCount;
   final int masteredCount;
