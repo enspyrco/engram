@@ -34,23 +34,6 @@ service cloud.firestore {
     // No rule matches wikiGroups/**, so Firestore denies every read and
     // write there. The group features move to intersyntactic.
 
-    // --- Social: challenges ---
-    // Path matches code: social/challenges/items/{challengeId}
-    match /social/challenges/items/{challengeId} {
-      // Sender or receiver can read
-      allow read: if request.auth != null
-        && (resource.data.fromUid == request.auth.uid
-            || resource.data.toUid == request.auth.uid);
-      // Any authed user can create (fromUid must match)
-      allow create: if request.auth != null
-        && request.resource.data.fromUid == request.auth.uid;
-      // Receiver can only update status and score fields
-      allow update: if request.auth != null
-        && resource.data.toUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['status', 'score']);
-    }
-
     // --- Social: nudges ---
     // Path matches code: social/nudges/items/{nudgeId}
     match /social/nudges/items/{nudgeId} {

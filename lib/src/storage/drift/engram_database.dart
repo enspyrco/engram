@@ -1,10 +1,17 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
+import '../../engine/fsrs_engine.dart';
+import '../../models/concept_meeting.dart';
 import '../../models/relationship.dart';
 import '../../models/source_passage.dart';
+import 'retired_card_archive.dart';
 import 'type_converters.dart';
+
+export 'retired_card_archive.dart' show RetiredCardArchiveWriter;
 
 part 'engram_database.g.dart';
 
@@ -66,32 +73,39 @@ class DriftRelationships extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// Stores [QuizItem] entities with full FSRS scheduling state.
-///
-/// All FSRS fields (`difficulty`, `stability`, `fsrsState`, `lapses`) are
-/// nullable to support the auto-migration path from legacy SM-2 cards,
-/// though after FSRS Phase 3 all cards should have these fields populated.
-@TableIndex(name: 'idx_quiz_items_concept', columns: {#conceptId})
-@TableIndex(name: 'idx_quiz_items_next_review', columns: {#nextReview})
-@TableIndex(name: 'idx_drift_quiz_items_hlc', columns: {#hlc})
-class DriftQuizItems extends Table {
-  TextColumn get id => text()();
+/// Stores [ConceptSchedule]s: the FSRS state of each concept that has had a
+/// graded review, one row per concept.
+@DataClassName('ConceptScheduleRow')
+@TableIndex(name: 'idx_concept_schedules_next_review', columns: {#nextReview})
+@TableIndex(name: 'idx_concept_schedules_hlc', columns: {#hlc})
+class ConceptSchedules extends Table {
   TextColumn get conceptId => text()();
-  TextColumn get question => text()();
-  TextColumn get answer => text()();
-  IntColumn get interval => integer()();
+  RealColumn get difficulty => real()();
+  RealColumn get stability => real()();
+  IntColumn get fsrsState => integer().map(const FsrsStateConverter())();
+  IntColumn get lapses => integer()();
+  TextColumn get lastReview => text()();
   TextColumn get nextReview => text()();
-  TextColumn get lastReview => text().nullable()();
-  RealColumn get difficulty => real().nullable()();
-  RealColumn get stability => real().nullable()();
-  IntColumn get fsrsState => integer().nullable()();
-  IntColumn get lapses => integer().nullable()();
-  RealColumn get predictedDifficulty => real().nullable()();
-  IntColumn get reviewCount => integer().withDefault(const Constant(0))();
-  TextColumn get rubric =>
-      text().map(const IListStringConverter()).nullable()();
+  IntColumn get reviewCount => integer()();
   TextColumn get hlc => text().withDefault(const Constant(''))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {conceptId};
+}
+
+/// Stores [ConceptMeeting]s: each time the learner met a concept in a walk.
+///
+/// Rows are only ever added, so there is no tombstone column.
+@DataClassName('ConceptMeetingRow')
+@TableIndex(name: 'idx_concept_meetings_concept', columns: {#conceptId})
+@TableIndex(name: 'idx_concept_meetings_hlc', columns: {#hlc})
+class ConceptMeetings extends Table {
+  TextColumn get id => text()();
+  TextColumn get conceptId => text()();
+  TextColumn get metAt => text()();
+  TextColumn get kind => text().map(const ConceptMeetingKindConverter())();
+  TextColumn get hlc => text().withDefault(const Constant(''))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -172,8 +186,8 @@ class DriftSyncMetadata extends Table {
 
 /// The local-first SQLite database for Engram.
 ///
-/// Contains all knowledge graph data: concepts, relationships, quiz items,
-/// document metadata, and topics. Designed to be the primary storage with
+/// Contains all knowledge graph data: concepts, relationships, concept
+/// schedules and meetings, document metadata, and topics. Designed to be the primary storage with
 /// Firestore as a sync peer (see `docs/LOCAL_FIRST.md`).
 ///
 /// Every table includes an `hlc` column for Hybrid Logical Clock timestamps,
@@ -182,7 +196,8 @@ class DriftSyncMetadata extends Table {
   tables: [
     DriftConcepts,
     DriftRelationships,
-    DriftQuizItems,
+    ConceptSchedules,
+    ConceptMeetings,
     DriftDocuments,
     DriftTopics,
     DriftTopicDocuments,
@@ -190,13 +205,26 @@ class DriftSyncMetadata extends Table {
   ],
 )
 class EngramDatabase extends _$EngramDatabase {
-  EngramDatabase([QueryExecutor? executor]) : super(executor ?? _openDefault());
+  /// [writeRetiredCardArchive] receives the retired card table's rows as
+  /// JSON text once, when a database older than v6 is upgraded.
+  EngramDatabase({
+    QueryExecutor? executor,
+    RetiredCardArchiveWriter writeRetiredCardArchive =
+        writeRetiredCardArchiveToDocuments,
+  }) : _writeRetiredCardArchive = writeRetiredCardArchive,
+       super(executor ?? _openDefault());
 
-  /// Named constructor for tests — accepts an in-memory executor.
-  EngramDatabase.forTesting(super.executor);
+  /// Opens [executor], such as an in-memory database in tests.
+  EngramDatabase.forTesting(
+    super.executor, {
+    RetiredCardArchiveWriter writeRetiredCardArchive =
+        writeRetiredCardArchiveToDocuments,
+  }) : _writeRetiredCardArchive = writeRetiredCardArchive;
+
+  final RetiredCardArchiveWriter _writeRetiredCardArchive;
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -259,8 +287,33 @@ class EngramDatabase extends _$EngramDatabase {
           "NOT NULL DEFAULT '[]'",
         );
       }
+      if (from < 6) {
+        // v5 → v6: schedules move from cards to concepts. The card table's
+        // rows are archived once, then the table is dropped; no card state
+        // carries over.
+        await _archiveRetiredCards();
+        await m.database.customStatement('DROP TABLE drift_quiz_items');
+        await m.createTable(conceptSchedules);
+        await m.createIndex(idxConceptSchedulesNextReview);
+        await m.createIndex(idxConceptSchedulesHlc);
+        await m.createTable(conceptMeetings);
+        await m.createIndex(idxConceptMeetingsConcept);
+        await m.createIndex(idxConceptMeetingsHlc);
+      }
     },
   );
+
+  /// Writes every row of the retired card table as JSON, if it has any.
+  Future<void> _archiveRetiredCards() async {
+    final rows = await customSelect('SELECT * FROM drift_quiz_items').get();
+    if (rows.isEmpty) return;
+    await _writeRetiredCardArchive(
+      jsonEncode({
+        'table': 'drift_quiz_items',
+        'rows': [for (final row in rows) row.data],
+      }),
+    );
+  }
 
   /// Opens the default on-disk database using drift_flutter.
   ///

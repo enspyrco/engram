@@ -1,6 +1,7 @@
 import '../models/concept.dart';
+import '../models/concept_meeting.dart';
+import '../models/concept_schedule.dart';
 import '../models/knowledge_graph.dart';
-import '../models/quiz_item.dart';
 import '../models/relationship.dart';
 import '../models/topic.dart';
 
@@ -26,14 +27,16 @@ abstract class GraphRepository {
   /// ids it dropped.
   Future<void> applyExtraction(ExtractionPatch patch);
 
-  /// Writes a single quiz item, such as after a review.
-  Future<void> updateQuizItem(QuizItem item);
+  /// Writes one concept's schedule, such as after a review.
+  Future<void> saveConceptSchedule(ConceptSchedule schedule);
+
+  /// Adds meetings of concepts in the learner's walks.
+  Future<void> addConceptMeetings(List<ConceptMeeting> meetings);
 
   /// Writes the new entities from a concept split.
   Future<void> saveSplitData({
     required List<Concept> concepts,
     required List<Relationship> relationships,
-    required List<QuizItem> quizItems,
   });
 
   /// Writes the changes from [previous], the caller's own prior copy of

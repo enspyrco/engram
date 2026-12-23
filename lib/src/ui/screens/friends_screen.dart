@@ -2,14 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../models/challenge.dart';
 import '../../models/concept_cluster.dart';
 import '../../models/friend.dart';
 import '../../models/nudge.dart';
 import '../../models/team_goal.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/catastrophe_provider.dart';
-import '../../providers/challenge_provider.dart';
 import '../../providers/clock_provider.dart';
 import '../../providers/friends_provider.dart';
 import '../../providers/glory_board_provider.dart';
@@ -19,12 +17,10 @@ import '../../providers/relay_provider.dart';
 import '../../providers/storm_provider.dart';
 import '../../providers/team_goals_provider.dart';
 import '../../providers/user_profile_provider.dart';
-import '../widgets/challenge_dialog.dart';
 import '../widgets/create_relay_dialog.dart';
 import '../widgets/entropy_storm_card.dart';
 import '../widgets/friend_card.dart';
 import '../widgets/glory_board.dart';
-import '../widgets/incoming_challenge_card.dart';
 import '../widgets/nudge_card.dart';
 import '../widgets/relay_challenge_card.dart';
 import '../widgets/team_goal_card.dart';
@@ -84,7 +80,6 @@ class _FriendsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final friendsAsync = ref.watch(friendsProvider);
-    final challengesAsync = ref.watch(challengeProvider);
     final nudgesAsync = ref.watch(nudgeProvider);
 
     return friendsAsync.when(
@@ -93,7 +88,6 @@ class _FriendsTab extends ConsumerWidget {
             context,
             ref,
             friends: friends,
-            challenges: challengesAsync.value ?? [],
             nudges: nudgesAsync.value ?? [],
           ),
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -105,10 +99,9 @@ class _FriendsTab extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref, {
     required List<Friend> friends,
-    required List<Challenge> challenges,
     required List<Nudge> nudges,
   }) {
-    if (friends.isEmpty && challenges.isEmpty && nudges.isEmpty) {
+    if (friends.isEmpty && nudges.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -142,23 +135,6 @@ class _FriendsTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Incoming challenges
-        for (final challenge in challenges)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: IncomingChallengeCard(
-              challenge: challenge,
-              onAccept:
-                  () => ref
-                      .read(challengeProvider.notifier)
-                      .acceptChallenge(challenge.id),
-              onDecline:
-                  () => ref
-                      .read(challengeProvider.notifier)
-                      .declineChallenge(challenge.id),
-            ),
-          ),
-
         // Incoming nudges
         for (final nudge in nudges)
           Padding(
@@ -171,8 +147,7 @@ class _FriendsTab extends ConsumerWidget {
             ),
           ),
 
-        if (challenges.isNotEmpty || nudges.isNotEmpty)
-          const Divider(height: 24),
+        if (nudges.isNotEmpty) const Divider(height: 24),
 
         // Friends list
         for (final friend in friends)
@@ -180,18 +155,10 @@ class _FriendsTab extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: FriendCard(
               friend: friend,
-              onChallenge: () => _showChallengeDialog(context, friend),
               onNudge: () => _showNudgeDialog(context, ref, friend),
             ),
           ),
       ],
-    );
-  }
-
-  void _showChallengeDialog(BuildContext context, Friend friend) {
-    showDialog(
-      context: context,
-      builder: (_) => ChallengeDialog(friend: friend),
     );
   }
 

@@ -13,7 +13,7 @@ final availableTopicsProvider = Provider<IList<Topic>>((ref) {
   return graph.topics.sort((a, b) => a.name.compareTo(b.name));
 });
 
-/// Currently selected topic for quiz filtering. `null` means all.
+/// Currently selected topic for filtering. `null` means all.
 final selectedTopicIdProvider = StateProvider<String?>((ref) => null);
 
 /// Graph filtered to concepts from a topic's document set.
@@ -44,8 +44,11 @@ final topicFilteredGraphProvider = Provider.family<KnowledgeGraph?, String>((
                   conceptIds.contains(r.toConceptId),
             )
             .toList(),
-    quizItems:
-        graph.quizItems.where((q) => conceptIds.contains(q.conceptId)).toList(),
+    conceptSchedules:
+        graph.conceptSchedules
+            .where((s) => conceptIds.contains(s.conceptId))
+            .toList(),
+    conceptMeetings: graph.conceptMeetings.toList(),
     documentMetadata:
         graph.documentMetadata
             .where((m) => docIds.contains(m.documentId))

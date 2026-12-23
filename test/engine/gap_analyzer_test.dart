@@ -6,7 +6,7 @@ import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../helpers/quiz_item_helpers.dart';
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('GapAnalyzer', () {
@@ -234,7 +234,7 @@ void main() {
     });
 
     group('structural thinness', () {
-      test('concept with degree 0 and quiz items is flagged', () {
+      test('concept with degree 0 and a schedule is flagged', () {
         final graph = KnowledgeGraph(
           concepts: [
             Concept(
@@ -244,7 +244,7 @@ void main() {
               sourceDocumentId: 'd',
             ),
           ],
-          quizItems: [testQuizItem(id: 'q1', conceptId: 'a')],
+          conceptSchedules: [testSchedule(conceptId: 'a')],
         );
 
         final gaps = GapAnalyzer(graph).analyze();
@@ -256,7 +256,7 @@ void main() {
         expect(thinGaps.first.involvedConceptIds, contains('a'));
       });
 
-      test('concept with degree 1 and quiz items is flagged', () {
+      test('concept with degree 1 and a schedule is flagged', () {
         final graph = KnowledgeGraph(
           concepts: [
             Concept(
@@ -281,7 +281,7 @@ void main() {
               type: RelationshipType.relatedTo,
             ),
           ],
-          quizItems: [testQuizItem(id: 'q1', conceptId: 'b')],
+          conceptSchedules: [testSchedule(conceptId: 'b')],
         );
 
         final gaps = GapAnalyzer(graph).analyze();
@@ -291,26 +291,29 @@ void main() {
         expect(thinGaps.any((g) => g.involvedConceptIds.contains('b')), isTrue);
       });
 
-      test('concept with no quiz items is not flagged for thinness', () {
-        // Informational nodes without quiz items are leaf-like by design.
-        final graph = KnowledgeGraph(
-          concepts: [
-            Concept(
-              id: 'a',
-              name: 'Info',
-              description: '',
-              sourceDocumentId: 'd',
-            ),
-          ],
-        );
+      test(
+        'concept with no schedule or passages is not flagged for thinness',
+        () {
+          // Informational nodes with nothing to learn are leaf-like by design.
+          final graph = KnowledgeGraph(
+            concepts: [
+              Concept(
+                id: 'a',
+                name: 'Info',
+                description: '',
+                sourceDocumentId: 'd',
+              ),
+            ],
+          );
 
-        final gaps = GapAnalyzer(graph).analyze();
-        final thinGaps = gaps.where(
-          (g) => g.type == GapType.structuralThinness,
-        );
+          final gaps = GapAnalyzer(graph).analyze();
+          final thinGaps = gaps.where(
+            (g) => g.type == GapType.structuralThinness,
+          );
 
-        expect(thinGaps, isEmpty);
-      });
+          expect(thinGaps, isEmpty);
+        },
+      );
 
       test('well-connected concept is not flagged', () {
         final graph = KnowledgeGraph(
@@ -335,7 +338,7 @@ void main() {
               type: RelationshipType.relatedTo,
             ),
           ],
-          quizItems: [testQuizItem(id: 'q1', conceptId: 'a')],
+          conceptSchedules: [testSchedule(conceptId: 'a')],
         );
 
         final gaps = GapAnalyzer(graph).analyze();
@@ -422,7 +425,7 @@ void main() {
     group('critical bottlenecks', () {
       test('high out-degree low-mastery concept is flagged', () {
         final now = DateTime.utc(2026, 2, 20);
-        // Concept 'hub' has many dependents but low mastery (unreviewed).
+        // Concept 'hub' has many dependents but no schedule yet, so it is due.
         final graph = KnowledgeGraph(
           concepts: [
             Concept(
@@ -472,10 +475,6 @@ void main() {
               label: 'depends on',
               type: RelationshipType.prerequisite,
             ),
-          ],
-          quizItems: [
-            // hub has unreviewed quiz item → low mastery
-            testQuizItem(id: 'q1', conceptId: 'hub', lastReview: null),
           ],
         );
 
@@ -540,9 +539,8 @@ void main() {
               type: RelationshipType.prerequisite,
             ),
           ],
-          quizItems: [
-            masteredQuizItem(
-              id: 'q1',
+          conceptSchedules: [
+            masteredSchedule(
               conceptId: 'hub',
               lastReview: DateTime.utc(2026, 2, 18),
             ),
@@ -585,7 +583,7 @@ void main() {
               type: RelationshipType.prerequisite,
             ),
           ],
-          quizItems: [testQuizItem(id: 'q1', conceptId: 'a')],
+          conceptSchedules: [testSchedule(conceptId: 'a')],
         );
 
         final gaps = GapAnalyzer(graph).analyze();
@@ -611,11 +609,11 @@ void main() {
               sourceDocumentId: 'd',
             ),
           ],
-          quizItems: [testQuizItem(id: 'q1', conceptId: 'a')],
+          conceptSchedules: [testSchedule(conceptId: 'a')],
         );
 
         final gaps = GapAnalyzer(graph).analyze();
-        // Structural thinness gap for isolated concept with quiz items
+        // Structural thinness gap for isolated concept with a schedule
         final thinGap = gaps.firstWhere(
           (g) => g.type == GapType.structuralThinness,
         );

@@ -99,7 +99,7 @@ final _promptDigest = PromptDigest.of(
   ),
 );
 
-/// Grades a learner's free-text answer against a card's rubric, without
+/// Grades a learner's free-text answer against a rubric, without
 /// seeing anything else about the learner.
 ///
 /// The grader judges each criterion and cites its evidence as tokens of the

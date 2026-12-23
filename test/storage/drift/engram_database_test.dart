@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:engram/src/engine/fsrs_engine.dart';
+import 'package:engram/src/models/concept_meeting.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/models/source_passage.dart';
 import 'package:engram/src/storage/drift/engram_database.dart';
@@ -210,71 +213,78 @@ void main() {
     });
   });
 
-  group('DriftQuizItems', () {
+  group('ConceptSchedules', () {
     test('insert and select round-trips all fields', () async {
       await db
-          .into(db.driftQuizItems)
+          .into(db.conceptSchedules)
           .insert(
-            DriftQuizItemsCompanion.insert(
-              id: 'q1',
+            ConceptSchedulesCompanion.insert(
               conceptId: 'c1',
-              question: 'What is Docker?',
-              answer: 'A container runtime',
-              interval: 10,
+              difficulty: 5.0,
+              stability: 10.0,
+              fsrsState: FsrsState.review,
+              lapses: 1,
+              lastReview: '2026-02-20T00:00:00.000Z',
               nextReview: '2026-03-01T00:00:00.000Z',
-              lastReview: const Value('2026-02-20T00:00:00.000Z'),
-              difficulty: const Value(5.0),
-              stability: const Value(10.0),
-              fsrsState: const Value(2),
-              lapses: const Value(1),
-              predictedDifficulty: const Value(6.5),
-              reviewCount: const Value(3),
+              reviewCount: 3,
             ),
           );
 
-      final rows = await db.select(db.driftQuizItems).get();
-      expect(rows, hasLength(1));
-
-      final row = rows.first;
-      expect(row.id, 'q1');
+      final row = await db.select(db.conceptSchedules).getSingle();
       expect(row.conceptId, 'c1');
-      expect(row.question, 'What is Docker?');
-      expect(row.answer, 'A container runtime');
-      expect(row.interval, 10);
-      expect(row.nextReview, '2026-03-01T00:00:00.000Z');
-      expect(row.lastReview, '2026-02-20T00:00:00.000Z');
       expect(row.difficulty, 5.0);
       expect(row.stability, 10.0);
-      expect(row.fsrsState, 2);
+      expect(row.fsrsState, FsrsState.review);
       expect(row.lapses, 1);
-      expect(row.predictedDifficulty, 6.5);
+      expect(row.lastReview, '2026-02-20T00:00:00.000Z');
+      expect(row.nextReview, '2026-03-01T00:00:00.000Z');
       expect(row.reviewCount, 3);
+      expect(row.hlc, '');
+      expect(row.isDeleted, isFalse);
     });
 
-    test('nullable FSRS fields default to null', () async {
-      await db
-          .into(db.driftQuizItems)
-          .insert(
-            DriftQuizItemsCompanion.insert(
-              id: 'q1',
-              conceptId: 'c1',
-              question: 'Q?',
-              answer: 'A',
-              interval: 0,
-              nextReview: '2026-03-01T00:00:00.000Z',
-            ),
+    test('one row per concept: upsert replaces it', () async {
+      ConceptSchedulesCompanion schedule(double stability) =>
+          ConceptSchedulesCompanion.insert(
+            conceptId: 'c1',
+            difficulty: 5.0,
+            stability: stability,
+            fsrsState: FsrsState.learning,
+            lapses: 0,
+            lastReview: '2026-02-20T00:00:00.000Z',
+            nextReview: '2026-03-01T00:00:00.000Z',
+            reviewCount: 1,
           );
+      await db.into(db.conceptSchedules).insert(schedule(3));
+      await db.into(db.conceptSchedules).insertOnConflictUpdate(schedule(9));
 
-      final row =
-          await (db.select(db.driftQuizItems)
-            ..where((t) => t.id.equals('q1'))).getSingle();
-      expect(row.lastReview, isNull);
-      expect(row.difficulty, isNull);
-      expect(row.stability, isNull);
-      expect(row.fsrsState, isNull);
-      expect(row.lapses, isNull);
-      expect(row.predictedDifficulty, isNull);
-      expect(row.reviewCount, 0);
+      final rows = await db.select(db.conceptSchedules).get();
+      expect(rows.single.stability, 9);
+    });
+  });
+
+  group('ConceptMeetings', () {
+    test('insert and select round-trips all fields', () async {
+      for (final kind in ConceptMeetingKind.values) {
+        await db
+            .into(db.conceptMeetings)
+            .insert(
+              ConceptMeetingsCompanion.insert(
+                id: 'm-${kind.name}',
+                conceptId: 'c1',
+                metAt: '2026-02-20T00:00:00.000Z',
+                kind: kind,
+              ),
+            );
+      }
+
+      final rows = await db.select(db.conceptMeetings).get();
+      expect(
+        rows.map((r) => r.kind),
+        unorderedEquals(ConceptMeetingKind.values),
+      );
+      expect(rows.first.conceptId, 'c1');
+      expect(rows.first.metAt, '2026-02-20T00:00:00.000Z');
     });
   });
 
@@ -464,7 +474,7 @@ void main() {
         ..where((t) => t.isDeleted.equals(false))).get();
       await (db.select(db.driftRelationships)
         ..where((t) => t.isDeleted.equals(false))).get();
-      await (db.select(db.driftQuizItems)
+      await (db.select(db.conceptSchedules)
         ..where((t) => t.isDeleted.equals(false))).get();
       await (db.select(db.driftDocuments)
         ..where((t) => t.isDeleted.equals(false))).get();
@@ -497,63 +507,6 @@ void main() {
     });
   });
 
-  group('Schema migration v3→v4', () {
-    late Directory dir;
-    late File file;
-
-    setUp(() {
-      dir = Directory.systemTemp.createTempSync('engram_migration_');
-      file = File('${dir.path}/engram.sqlite');
-    });
-
-    tearDown(() => dir.deleteSync(recursive: true));
-
-    /// Writes a database file in the v3 shape: the current schema without
-    /// the `rubric` and `passages` columns, holding one quiz item, at
-    /// `user_version = 3`.
-    Future<void> writeV3Database() async {
-      final v4 = EngramDatabase.forTesting(NativeDatabase(file));
-      await v4
-          .into(v4.driftQuizItems)
-          .insert(
-            DriftQuizItemsCompanion.insert(
-              id: 'q1',
-              conceptId: 'c1',
-              question: 'Q?',
-              answer: 'A.',
-              interval: 0,
-              nextReview: '2026-01-01T00:00:00.000Z',
-            ),
-          );
-      await v4.customStatement(
-        'ALTER TABLE drift_quiz_items DROP COLUMN rubric',
-      );
-      await v4.customStatement(
-        'ALTER TABLE drift_relationships DROP COLUMN passages',
-      );
-      await v4.customStatement('PRAGMA user_version = 3');
-      await v4.close();
-    }
-
-    test('upgrading adds the rubric column and keeps existing rows', () async {
-      await writeV3Database();
-
-      final upgraded = EngramDatabase.forTesting(NativeDatabase(file));
-      addTearDown(upgraded.close);
-
-      final rows = await upgraded.select(upgraded.driftQuizItems).get();
-      expect(rows.single.id, 'q1');
-      expect(rows.single.rubric, isNull);
-
-      await (upgraded.update(upgraded.driftQuizItems)..where(
-        (t) => t.id.equals('q1'),
-      )).write(DriftQuizItemsCompanion(rubric: Value(IList(const ['a', 'b']))));
-      final updated =
-          await upgraded.select(upgraded.driftQuizItems).getSingle();
-      expect(updated.rubric?.toList(), ['a', 'b']);
-    });
-  });
-
   group('Schema migration v4→v5', () {
     late Directory dir;
     late File file;
@@ -565,8 +518,8 @@ void main() {
 
     tearDown(() => dir.deleteSync(recursive: true));
 
-    /// Writes a database file in the v4 shape: the current schema without
-    /// the relationship `passages` column, holding one relationship, at
+    /// Writes a database file in the v4 shape: the v5 tables without the
+    /// relationship `passages` column, holding one relationship, at
     /// `user_version = 4`.
     Future<void> writeV4Database() async {
       final current = EngramDatabase.forTesting(NativeDatabase(file));
@@ -584,6 +537,7 @@ void main() {
       await current.customStatement(
         'ALTER TABLE drift_relationships DROP COLUMN passages',
       );
+      await toV5Tables(current);
       await current.customStatement('PRAGMA user_version = 4');
       await current.close();
     }
@@ -614,11 +568,24 @@ void main() {
     });
   });
 
-  group('Cross-table operations', () {
-    test('delete cascade scenario — orphan cleanup pattern', () async {
-      // Insert a concept and its quiz item
-      await db
-          .into(db.driftConcepts)
+  group('Schema migration v5→v6', () {
+    late Directory dir;
+    late File file;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('engram_migration_');
+      file = File('${dir.path}/engram.sqlite');
+    });
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    /// Writes a database file in the v5 shape, holding one concept and the
+    /// retired card rows [cardRows] (column name → SQL value), at
+    /// `user_version = 5`.
+    Future<void> writeV5Database(List<Map<String, Object?>> cardRows) async {
+      final current = EngramDatabase.forTesting(NativeDatabase(file));
+      await current
+          .into(current.driftConcepts)
           .insert(
             DriftConceptsCompanion.insert(
               id: 'c1',
@@ -628,29 +595,142 @@ void main() {
               tags: IList(const []),
             ),
           );
-      await db
-          .into(db.driftQuizItems)
-          .insert(
-            DriftQuizItemsCompanion.insert(
-              id: 'q1',
-              conceptId: 'c1',
-              question: 'What is Docker?',
-              answer: 'A container runtime',
-              interval: 0,
-              nextReview: '2026-03-01T00:00:00.000Z',
-            ),
-          );
+      await toV5Tables(current);
+      for (final row in cardRows) {
+        await current.customStatement(
+          'INSERT INTO drift_quiz_items (${row.keys.join(', ')}) '
+          'VALUES (${List.filled(row.length, '?').join(', ')})',
+          row.values.toList(),
+        );
+      }
+      await current.customStatement('PRAGMA user_version = 5');
+      await current.close();
+    }
 
-      // Simulate orphan cleanup: delete concept, then quiz items
-      // referencing it (manual — no FK cascade, matching Firestore semantics).
-      await (db.delete(db.driftConcepts)..where((t) => t.id.equals('c1'))).go();
-      await (db.delete(db.driftQuizItems)
-        ..where((t) => t.conceptId.equals('c1'))).go();
+    const reviewedCard = <String, Object?>{
+      'id': 'q1',
+      'concept_id': 'c1',
+      'question': 'What is Docker?',
+      'answer': 'A container runtime',
+      'interval': 10,
+      'next_review': '2026-03-01T00:00:00.000Z',
+      'last_review': '2026-02-20T00:00:00.000Z',
+      'difficulty': 5.5,
+      'stability': 12.0,
+      'fsrs_state': 2,
+      'lapses': 1,
+      'predicted_difficulty': 6.0,
+      'review_count': 4,
+      'rubric': '["names the runtime","says what it isolates"]',
+      'hlc': '2026-02-20T00:00:00.000Z-0000-node',
+      'is_deleted': 0,
+    };
 
-      expect(await db.select(db.driftConcepts).get(), isEmpty);
-      expect(await db.select(db.driftQuizItems).get(), isEmpty);
+    test('archives every card row as JSON before dropping the table', () async {
+      await writeV5Database([
+        reviewedCard,
+        {...reviewedCard, 'id': 'q2', 'is_deleted': 1},
+      ]);
+      final archives = <String>[];
+
+      final upgraded = EngramDatabase.forTesting(
+        NativeDatabase(file),
+        writeRetiredCardArchive: (json) async => archives.add(json),
+      );
+      addTearDown(upgraded.close);
+      // Opening runs the migration.
+      await upgraded.select(upgraded.driftConcepts).get();
+
+      final archive = jsonDecode(archives.single) as Map<String, dynamic>;
+      expect(archive['table'], 'drift_quiz_items');
+      final rows = archive['rows'] as List<dynamic>;
+      expect(rows, hasLength(2));
+      expect(rows.first, reviewedCard);
+      expect((rows.last as Map<String, dynamic>)['is_deleted'], 1);
     });
 
+    test('drops the card table, creates the new tables and keeps the '
+        'graph', () async {
+      await writeV5Database([reviewedCard]);
+
+      final upgraded = EngramDatabase.forTesting(
+        NativeDatabase(file),
+        writeRetiredCardArchive: (_) async {},
+      );
+      addTearDown(upgraded.close);
+
+      final concept = await upgraded.select(upgraded.driftConcepts).getSingle();
+      expect(concept.id, 'c1');
+
+      final tables =
+          await upgraded
+              .customSelect(
+                "SELECT name FROM sqlite_master WHERE type = 'table'",
+              )
+              .get();
+      final names = tables.map((r) => r.read<String>('name')).toSet();
+      expect(names, isNot(contains('drift_quiz_items')));
+      expect(names, containsAll(['concept_schedules', 'concept_meetings']));
+
+      // No card state carries over: every concept starts with no schedule.
+      expect(await upgraded.select(upgraded.conceptSchedules).get(), isEmpty);
+      expect(await upgraded.select(upgraded.conceptMeetings).get(), isEmpty);
+
+      await upgraded
+          .into(upgraded.conceptMeetings)
+          .insert(
+            ConceptMeetingsCompanion.insert(
+              id: 'm1',
+              conceptId: 'c1',
+              metAt: '2026-03-01T00:00:00.000Z',
+              kind: ConceptMeetingKind.storyTaught,
+            ),
+          );
+      expect(
+        await upgraded.select(upgraded.conceptMeetings).get(),
+        hasLength(1),
+      );
+    });
+
+    test('writes no archive when there are no card rows', () async {
+      await writeV5Database(const []);
+      var archived = false;
+
+      final upgraded = EngramDatabase.forTesting(
+        NativeDatabase(file),
+        writeRetiredCardArchive: (_) async => archived = true,
+      );
+      addTearDown(upgraded.close);
+      await upgraded.select(upgraded.driftConcepts).get();
+
+      expect(archived, isFalse);
+    });
+
+    test('a failed archive leaves the card table in place', () async {
+      await writeV5Database([reviewedCard]);
+
+      final failing = EngramDatabase.forTesting(
+        NativeDatabase(file),
+        writeRetiredCardArchive: (_) async => throw const FileSystemException(),
+      );
+      await expectLater(
+        failing.select(failing.driftConcepts).get(),
+        throwsA(isA<FileSystemException>()),
+      );
+      await failing.close();
+
+      final retried = <String>[];
+      final upgraded = EngramDatabase.forTesting(
+        NativeDatabase(file),
+        writeRetiredCardArchive: (json) async => retried.add(json),
+      );
+      addTearDown(upgraded.close);
+      await upgraded.select(upgraded.driftConcepts).get();
+      expect(retried, hasLength(1));
+    });
+  });
+
+  group('Cross-table operations', () {
     test('transaction rolls back on failure', () async {
       await db
           .into(db.driftConcepts)
@@ -693,4 +773,33 @@ void main() {
       expect(row.name, 'Existing');
     });
   });
+}
+
+/// Turns [db]'s current tables back into the v5 set: the retired card table
+/// as v5 created it, without the tables v6 adds.
+Future<void> toV5Tables(EngramDatabase db) async {
+  await db.customStatement('DROP TABLE concept_schedules');
+  await db.customStatement('DROP TABLE concept_meetings');
+  await db.customStatement(
+    'CREATE TABLE drift_quiz_items ('
+    'id TEXT NOT NULL PRIMARY KEY, '
+    'concept_id TEXT NOT NULL, '
+    'question TEXT NOT NULL, '
+    'answer TEXT NOT NULL, '
+    'interval INTEGER NOT NULL, '
+    'next_review TEXT NOT NULL, '
+    'last_review TEXT NULL, '
+    'difficulty REAL NULL, '
+    'stability REAL NULL, '
+    'fsrs_state INTEGER NULL, '
+    'lapses INTEGER NULL, '
+    'predicted_difficulty REAL NULL, '
+    'review_count INTEGER NOT NULL DEFAULT 0, '
+    'rubric TEXT NULL, '
+    "hlc TEXT NOT NULL DEFAULT '', "
+    'is_deleted INTEGER NOT NULL DEFAULT 0)',
+  );
+  await db.customStatement(
+    'CREATE INDEX idx_drift_quiz_items_hlc ON drift_quiz_items (hlc)',
+  );
 }

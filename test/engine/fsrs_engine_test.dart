@@ -5,14 +5,11 @@ void main() {
   final baseTime = DateTime.utc(2026, 2, 15, 12);
 
   group('reviewFsrs', () {
-    // Start with a card initialized from Claude's prediction
+    // Start from a first review rated good
     late FsrsResult initialState;
 
     setUp(() {
-      initialState = initializeFsrsCard(
-        predictedDifficulty: 5.0,
-        now: baseTime,
-      );
+      initialState = firstReviewFsrs(rating: FsrsRating.good, now: baseTime);
     });
 
     test('rating good increases stability', () {
@@ -57,7 +54,7 @@ void main() {
     });
 
     test('rating again decreases stability', () {
-      // First graduate the card to review state with a good review
+      // First move to the review state with a good review
       final afterGood = reviewFsrs(
         rating: FsrsRating.good,
         difficulty: initialState.difficulty,
@@ -96,19 +93,19 @@ void main() {
 
         expect(result.difficulty, inInclusiveRange(1.0, 10.0));
         expect(result.stability, greaterThan(0));
-        expect(result.fsrsState, anyOf(1, 2, 3));
+        expect(result.fsrsState, isA<FsrsState>());
         expect(result.lapses, greaterThanOrEqualTo(0));
         expect(result.nextReview, isNotNull);
       }
     });
 
     test('lapses increment on again while in review state', () {
-      // Set up a card in review state (fsrsState = 2)
+      // Start in the review state
       final result = reviewFsrs(
         rating: FsrsRating.again,
         difficulty: 5.0,
         stability: 10.0,
-        fsrsState: 2, // review
+        fsrsState: FsrsState.review,
         lapses: 3,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 10)),
@@ -122,7 +119,7 @@ void main() {
         rating: FsrsRating.again,
         difficulty: 5.0,
         stability: 3.0,
-        fsrsState: 1, // learning
+        fsrsState: FsrsState.learning,
         lapses: 0,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 1)),
@@ -136,7 +133,7 @@ void main() {
         rating: FsrsRating.good,
         difficulty: 5.0,
         stability: 10.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lapses: 0,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 10)),
@@ -147,7 +144,7 @@ void main() {
         rating: FsrsRating.good,
         difficulty: 5.0,
         stability: 10.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lapses: 0,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 10)),
@@ -159,42 +156,19 @@ void main() {
     });
   });
 
-  group('initializeFsrsCard', () {
-    test('sets difficulty from prediction', () {
-      final result = initializeFsrsCard(
-        predictedDifficulty: 7.5,
-        now: baseTime,
-      );
+  group('firstReviewFsrs', () {
+    test('takes initial difficulty and stability from the rating', () {
+      final again = firstReviewFsrs(rating: FsrsRating.again, now: baseTime);
+      final good = firstReviewFsrs(rating: FsrsRating.good, now: baseTime);
 
-      expect(result.difficulty, 7.5);
-      expect(result.fsrsState, 1); // learning
-      expect(result.lapses, 0);
-      expect(result.intervalDays, 0);
-      expect(result.nextReview, baseTime);
-    });
-
-    test('clamps difficulty to 1-10 range', () {
-      final tooLow = initializeFsrsCard(
-        predictedDifficulty: 0.5,
-        now: baseTime,
-      );
-      expect(tooLow.difficulty, 1.0);
-
-      final tooHigh = initializeFsrsCard(
-        predictedDifficulty: 15.0,
-        now: baseTime,
-      );
-      expect(tooHigh.difficulty, 10.0);
-    });
-
-    test('defaults to midpoint difficulty without prediction', () {
-      final result = initializeFsrsCard(now: baseTime);
-      expect(result.difficulty, 5.0);
-    });
-
-    test('sets initial stability from FSRS parameters', () {
-      final result = initializeFsrsCard(now: baseTime);
-      expect(result.stability, greaterThan(0));
+      for (final result in [again, good]) {
+        expect(result.difficulty, inInclusiveRange(1.0, 10.0));
+        expect(result.stability, greaterThan(0));
+        expect(result.lapses, 0);
+        expect(result.nextReview.isAfter(baseTime), isTrue);
+      }
+      expect(good.stability, greaterThan(again.stability));
+      expect(good.difficulty, lessThan(again.difficulty));
     });
   });
 
@@ -202,7 +176,7 @@ void main() {
     test('is high immediately after review', () {
       final r = fsrsRetrievability(
         stability: 10.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lastReview: baseTime,
         now: baseTime,
       );
@@ -213,14 +187,14 @@ void main() {
     test('decreases over time', () {
       final r1 = fsrsRetrievability(
         stability: 10.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 5)),
       );
 
       final r2 = fsrsRetrievability(
         stability: 10.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 20)),
       );
@@ -233,7 +207,7 @@ void main() {
     test('returns 0 for zero stability', () {
       final r = fsrsRetrievability(
         stability: 0.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lastReview: baseTime,
         now: baseTime.add(const Duration(days: 1)),
       );
@@ -246,14 +220,14 @@ void main() {
 
       final lowStability = fsrsRetrievability(
         stability: 5.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lastReview: baseTime,
         now: reviewTime,
       );
 
       final highStability = fsrsRetrievability(
         stability: 30.0,
-        fsrsState: 2,
+        fsrsState: FsrsState.review,
         lastReview: baseTime,
         now: reviewTime,
       );
@@ -267,7 +241,7 @@ void main() {
       // Start with high difficulty
       var difficulty = 9.0;
       var stability = 3.0;
-      var fsrsState = 1;
+      var fsrsState = FsrsState.learning;
       var lapses = 0;
       var lastReview = baseTime;
 

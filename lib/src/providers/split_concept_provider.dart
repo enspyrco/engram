@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 
 import '../models/concept.dart';
-import '../models/quiz_item.dart';
 import '../models/relationship.dart';
 import '../models/sub_concept_suggestion.dart';
 import 'knowledge_graph_provider.dart';
@@ -58,8 +57,6 @@ class SplitConceptNotifier extends Notifier<SplitState> {
     required String conceptName,
     required String conceptDescription,
     required String sourceDocumentId,
-    required String quizQuestion,
-    required String quizAnswer,
   }) async {
     state = SplitState(phase: SplitPhase.loading, parentConceptId: conceptId);
 
@@ -69,13 +66,11 @@ class SplitConceptNotifier extends Notifier<SplitState> {
         parentConceptId: conceptId,
         parentName: conceptName,
         parentDescription: conceptDescription,
-        quizQuestion: quizQuestion,
-        quizAnswer: quizAnswer,
         sourceDocumentId: sourceDocumentId,
       );
       debugPrint(
         '[Split] "$conceptName" into ${suggestion.entries.length} '
-        'sub-concepts (${suggestion.rejectedRubricCount} rubrics rejected)',
+        'sub-concepts',
       );
 
       // Default: all sub-concepts selected
@@ -124,11 +119,9 @@ class SplitConceptNotifier extends Notifier<SplitState> {
 
     final children = <Concept>[];
     final childRelationships = <Relationship>[];
-    final childQuizItems = <QuizItem>[];
 
     for (final entry in selectedEntries) {
       children.add(entry.concept);
-      childQuizItems.addAll(entry.quizItems);
 
       // "is part of" relationship from child to parent
       childRelationships.add(
@@ -145,7 +138,6 @@ class SplitConceptNotifier extends Notifier<SplitState> {
     await notifier.splitConcept(
       children: children,
       childRelationships: childRelationships,
-      childQuizItems: childQuizItems,
     );
 
     state = const SplitState(); // back to idle

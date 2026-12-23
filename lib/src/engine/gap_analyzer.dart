@@ -14,8 +14,8 @@ import 'mastery_state.dart';
 /// **Four detection algorithms:**
 ///
 /// 1. **Cluster isolation** — cluster pairs with no cross-cluster edges.
-/// 2. **Structural thinness** — important concepts (have quiz items) with
-///    degree <= 1, needing enrichment.
+/// 2. **Structural thinness** — learning content (a concept with a schedule
+///    or with source passages) with degree <= 1, needing enrichment.
 /// 3. **Relationship type gaps** — clusters dominated by prerequisite chains
 ///    with no lateral relationships (analogy, contrast, enables).
 /// 4. **Critical bottlenecks** — high out-degree concepts with low mastery
@@ -38,9 +38,12 @@ class GapAnalyzer {
     for (final c in _graph.concepts) c.id: c.name,
   };
 
-  /// Concept IDs that have at least one quiz item.
-  late final Set<String> _hasQuizItems = {
-    for (final q in _graph.quizItems) q.conceptId,
+  /// Concept IDs that have a schedule, or a relationship with source
+  /// passages.
+  late final Set<String> _learningContent = {
+    for (final s in _graph.conceptSchedules) s.conceptId,
+    for (final r in _graph.relationships)
+      if (r.passages.isNotEmpty) ...[r.fromConceptId, r.toConceptId],
   };
 
   /// Analyze the graph and return all detected gaps, sorted by severity
@@ -134,9 +137,9 @@ class GapAnalyzer {
 
   // ── 2. Structural thinness ───────────────────────────────────────
 
-  /// Concepts with degree <= 1 that have quiz items (i.e. they're "real"
-  /// learning content, not just informational nodes). These need more
-  /// connections to be well-integrated into the graph.
+  /// Concepts with degree <= 1 that are learning content (they have a
+  /// schedule or source passages, so they're not just informational nodes).
+  /// These need more connections to be well-integrated into the graph.
   List<KnowledgeGap> _detectStructuralThinness() {
     final gaps = <KnowledgeGap>[];
     final totalConcepts = _graph.concepts.length;
@@ -144,7 +147,7 @@ class GapAnalyzer {
     for (final concept in _graph.concepts) {
       final degree = _degree[concept.id] ?? 0;
       if (degree > 1) continue;
-      if (!_hasQuizItems.contains(concept.id)) continue;
+      if (!_learningContent.contains(concept.id)) continue;
 
       // Severity: degree 0 is worse than degree 1.
       // Normalize by considering how isolated this concept is relative
@@ -159,8 +162,8 @@ class GapAnalyzer {
         KnowledgeGap(
           type: GapType.structuralThinness,
           description:
-              '"${concept.name}" has only $degree connection(s) but contains '
-              'quiz material. Adding more relationships would deepen '
+              '"${concept.name}" has only $degree connection(s) but is '
+              'learning material. Adding more relationships would deepen '
               'understanding.',
           severity: severity,
           bridgePotential: bridgePotential,

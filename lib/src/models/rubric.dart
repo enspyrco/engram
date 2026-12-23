@@ -7,7 +7,7 @@ import 'package:meta/meta.dart';
 /// against ("names both terms", "explains why X is needed").
 ///
 /// Always [minCriteria]-[maxCriteria] non-blank criteria. Anything else is not
-/// a rubric: the card has none and falls back to self-rating.
+/// a rubric.
 @immutable
 final class Rubric {
   const Rubric._(this.criteria);
@@ -19,7 +19,7 @@ final class Rubric {
   ///
   /// Returns null unless [raw] is a list of [minCriteria]-[maxCriteria]
   /// non-blank strings, so a malformed optional field drops the rubric
-  /// instead of failing the card.
+  /// instead of failing what holds it.
   static Rubric? parse(Object? raw) {
     if (raw is! List) return null;
     final criteria = <String>[];

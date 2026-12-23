@@ -5,19 +5,19 @@ import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/engine/graph_analyzer.dart';
 import 'package:engram/src/engine/scheduler.dart';
 import 'package:engram/src/models/concept.dart';
+import 'package:engram/src/models/concept_meeting.dart';
+import 'package:engram/src/models/concept_schedule.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/models/sync_status.dart';
+import 'package:engram/src/providers/clock_provider.dart';
 import 'package:engram/src/providers/dashboard_stats_provider.dart';
 import 'package:engram/src/providers/graph_store_provider.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
-import 'package:engram/src/providers/quiz_session_provider.dart';
 import 'package:engram/src/providers/service_providers.dart';
 import 'package:engram/src/providers/settings_provider.dart';
 import 'package:engram/src/providers/sync_provider.dart';
-import 'package:engram/src/models/quiz_session_state.dart';
 import 'package:engram/src/services/extraction_service.dart';
 import 'package:engram/src/services/outline_client.dart';
 import 'package:engram/src/storage/config.dart';
@@ -31,11 +31,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 
+import '../helpers/concept_schedule_helpers.dart';
+
 class MockExtractionService extends Mock implements ExtractionService {}
 
-/// A fixed "now" for all test graphs. Items with nextReview in the past are due.
+/// A fixed "now" for all test graphs.
 final _testNow = DateTime.utc(2026, 1, 15);
-final _pastReview = _testNow.subtract(const Duration(days: 1));
 final _ingestedAt = _testNow.subtract(const Duration(days: 14));
 final _docUpdatedAt =
     _testNow.subtract(const Duration(days: 15)).toIso8601String();
@@ -43,12 +44,9 @@ final _docUpdatedAt =
 /// Builds a graph modeling: Docker (foundational) → Kubernetes (depends on Docker)
 /// → Helm (depends on Kubernetes). This creates a 3-tier dependency chain.
 ///
-/// When [dockerMastered] is true, Docker's quiz item has FSRS state=2 (review),
-/// meaning it's considered mastered and will unlock Kubernetes.
-KnowledgeGraph buildDependencyGraph({
-  bool dockerMastered = false,
-  bool kubernetesMastered = false,
-}) {
+/// No concept has a schedule yet. Each concept in [met] has been met in a
+/// walk, which unlocks the concepts that depend on it.
+KnowledgeGraph buildDependencyGraph({Set<String> met = const {}}) {
   return KnowledgeGraph(
     concepts: [
       Concept(
@@ -84,47 +82,7 @@ KnowledgeGraph buildDependencyGraph({
         label: 'requires',
       ),
     ],
-    quizItems: [
-      QuizItem(
-        id: 'q-docker',
-        conceptId: 'docker',
-        question: 'What is Docker?',
-        answer: 'A container runtime.',
-        interval: 0,
-        nextReview: _pastReview,
-        lastReview: dockerMastered ? _pastReview : null,
-        difficulty: 5.0,
-        stability: 3.26,
-        fsrsState: dockerMastered ? 2 : 1,
-        lapses: 0,
-      ),
-      QuizItem(
-        id: 'q-kubernetes',
-        conceptId: 'kubernetes',
-        question: 'What is Kubernetes?',
-        answer: 'Container orchestration platform.',
-        interval: 0,
-        nextReview: _pastReview,
-        lastReview: kubernetesMastered ? _pastReview : null,
-        difficulty: 5.0,
-        stability: 3.26,
-        fsrsState: kubernetesMastered ? 2 : 1,
-        lapses: 0,
-      ),
-      QuizItem(
-        id: 'q-helm',
-        conceptId: 'helm',
-        question: 'What is Helm?',
-        answer: 'Kubernetes package manager.',
-        interval: 0,
-        nextReview: _pastReview,
-        lastReview: null,
-        difficulty: 5.0,
-        stability: 3.26,
-        fsrsState: 1,
-        lapses: 0,
-      ),
-    ],
+    conceptMeetings: testMeetings(met),
     documentMetadata: [
       DocumentMetadata(
         documentId: 'doc1',
@@ -172,6 +130,7 @@ void main() {
           settingsProvider.overrideWith(() => _FakeSettingsNotifier()),
           graphRepositoryProvider.overrideWithValue(repo),
           sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWithValue(() => _testNow),
           settingsRepositoryProvider.overrideWithValue(settingsRepo),
           if (httpClient != null)
             outlineClientProvider.overrideWithValue(
@@ -200,154 +159,130 @@ void main() {
 
         // Docker is foundational (no prerequisites)
         expect(stats.foundationalCount, 1);
-        // Docker is unlocked, plus it itself has no prereqs
-        // Kubernetes depends on Docker (unmastered) → locked
-        // Helm depends on Kubernetes (unmastered) → locked
+        // Kubernetes depends on Docker (not met) → locked
+        // Helm depends on Kubernetes (not met) → locked
         expect(stats.lockedCount, 2);
 
-        // Only Docker's quiz item should be due (Kubernetes & Helm are locked)
+        // Only Docker is due (Kubernetes & Helm are locked)
         final loadedGraph = await container.read(knowledgeGraphProvider.future);
-        final due = scheduleDueItems(loadedGraph);
-        expect(due, hasLength(1));
-        expect(due.first.conceptId, 'docker');
+        final due = scheduleDueConcepts(loadedGraph);
+        expect(due.map((c) => c.id), ['docker']);
       },
     );
 
-    test('mastering a concept unlocks its dependents', () async {
-      // Docker already mastered (fsrsState=2), so Kubernetes should unlock
-      final graph = buildDependencyGraph(dockerMastered: true);
+    test('meeting a concept unlocks its dependents', () async {
+      final graph = buildDependencyGraph(met: {'docker'});
       final container = await createContainer(graph);
       await container.read(knowledgeGraphProvider.future);
 
       final stats = container.read(dashboardStatsProvider);
 
-      // Docker mastered → Kubernetes unlocked, Helm still locked
+      // Docker met → Kubernetes unlocked, Helm still locked
       expect(stats.lockedCount, 1); // only Helm
       expect(stats.unlockedCount, 2); // Docker + Kubernetes
 
       final loadedGraph = await container.read(knowledgeGraphProvider.future);
-      final due = scheduleDueItems(loadedGraph);
-      // Docker (reps=1 but nextReview is in the past) + Kubernetes should be due
-      expect(
-        due.map((q) => q.conceptId),
-        containsAll(['docker', 'kubernetes']),
-      );
-      expect(due.any((q) => q.conceptId == 'helm'), isFalse);
+      final due = scheduleDueConcepts(loadedGraph);
+      expect(due.map((c) => c.id), unorderedEquals(['docker', 'kubernetes']));
     });
 
-    test('quiz session updates FSRS state and persists to graph', () async {
+    test('a graded review persists the concept schedule', () async {
       final graph = buildDependencyGraph();
       final container = await createContainer(graph);
       await container.read(knowledgeGraphProvider.future);
 
-      // Start a quiz session — only Docker should appear
-      final notifier = container.read(quizSessionProvider.notifier);
-      notifier.startSession();
+      await container
+          .read(knowledgeGraphProvider.notifier)
+          .updateConceptSchedule(
+            ConceptSchedule.firstReview(
+              conceptId: 'docker',
+              rating: FsrsRating.easy,
+              now: _testNow,
+            ),
+          );
 
-      var session = container.read(quizSessionProvider);
-      expect(session.phase, QuizPhase.question);
-      expect(session.items, hasLength(1));
-      expect(session.items.first.conceptId, 'docker');
+      final inMemory = await container.read(knowledgeGraphProvider.future);
+      expect(inMemory.scheduleOf('docker')?.lastReview, _testNow);
 
-      // Complete the review: reveal → rate easy
-      notifier.revealAnswer();
-      await notifier.rateItem(FsrsRating.easy);
-
-      session = container.read(quizSessionProvider);
-      expect(session.phase, QuizPhase.summary);
-      expect(session.correctCount, 1);
-
-      // Verify the FSRS update persisted
-      final updatedGraph = await container.read(knowledgeGraphProvider.future);
-      final dockerItem = updatedGraph.quizItems.firstWhere(
-        (q) => q.conceptId == 'docker',
-      );
-      expect(dockerItem.lastReview, isNotNull);
-      expect(dockerItem.stability, isNotNull);
+      final persisted = await repo.load();
+      expect(persisted.scheduleOf('docker'), inMemory.scheduleOf('docker'));
+      expect(persisted.scheduleOf('kubernetes'), isNull);
     });
 
-    test('dashboard stats recompute after quiz completes', () async {
+    test('dashboard stats recompute after a review', () async {
       final graph = buildDependencyGraph();
       final container = await createContainer(graph);
       await container.read(knowledgeGraphProvider.future);
 
       final statsBefore = container.read(dashboardStatsProvider);
-      expect(statsBefore.newCount, 3); // all items have no lastReview
+      expect(statsBefore.newCount, 3); // no concept has a schedule
 
-      // Review Docker with easy rating
-      final notifier = container.read(quizSessionProvider.notifier);
-      notifier.startSession();
-      notifier.revealAnswer();
-      await notifier.rateItem(FsrsRating.easy);
+      await container
+          .read(knowledgeGraphProvider.notifier)
+          .updateConceptSchedule(
+            ConceptSchedule.firstReview(
+              conceptId: 'docker',
+              rating: FsrsRating.easy,
+              now: _testNow,
+            ),
+          );
 
       final statsAfter = container.read(dashboardStatsProvider);
       expect(statsAfter.newCount, 2); // Docker moved out of "new"
-      expect(statsAfter.learningCount, 1); // Docker is now "learning"
+      // Reviewed just now, so recall is near certain
+      expect(statsAfter.masteredCount, 1);
     });
 
     test('"unlocking next" identifies concepts close to unlocking', () async {
-      // Docker mastered → Kubernetes unlocked but not mastered
-      // Helm depends on Kubernetes (1 unmastered prereq) → "close to unlocking"
-      final graph = buildDependencyGraph(dockerMastered: true);
+      // Docker met → Kubernetes unlocked but not met
+      // Helm depends on Kubernetes (1 prereq not met) → "close to unlocking"
+      final graph = buildDependencyGraph(met: {'docker'});
 
       final analyzer = GraphAnalyzer(graph);
 
-      // Helm is locked (Kubernetes not mastered)
+      // Helm is locked (Kubernetes not met)
       expect(analyzer.lockedConcepts, ['helm']);
 
       // Check Helm's prerequisites
       final helmPrereqs = analyzer.prerequisitesOf('helm');
       expect(helmPrereqs, {'kubernetes'});
 
-      // Count unmastered prereqs for Helm
-      final unmasteredPrereqs =
-          helmPrereqs.where((p) => !analyzer.isConceptGraduated(p)).toList();
-      expect(unmasteredPrereqs, hasLength(1)); // Only Kubernetes
-      // This means Helm would appear in "Almost unlocking" on the session summary
+      final unmetPrereqs =
+          helmPrereqs.where((p) => !analyzer.isConceptMet(p)).toList();
+      expect(unmetPrereqs, ['kubernetes']);
     });
 
-    test('full flow: quiz mastery cascades through dependency chain', () async {
+    test('full flow: meetings cascade through dependency chain', () async {
       final graph = buildDependencyGraph();
       final container = await createContainer(graph);
+      final notifier = container.read(knowledgeGraphProvider.notifier);
       await container.read(knowledgeGraphProvider.future);
 
+      Future<Set<String>> dueIds() async => {
+        for (final c in scheduleDueConcepts(
+          await container.read(knowledgeGraphProvider.future),
+        ))
+          c.id,
+      };
+
       // Phase 1: Only Docker is due
-      var loadedGraph = await container.read(knowledgeGraphProvider.future);
-      var due = scheduleDueItems(loadedGraph);
-      expect(due, hasLength(1));
-      expect(due.first.conceptId, 'docker');
+      expect(await dueIds(), {'docker'});
 
-      // Master Docker
-      final notifier = container.read(quizSessionProvider.notifier);
-      notifier.startSession();
-      notifier.revealAnswer();
-      await notifier.rateItem(FsrsRating.easy);
-      notifier.reset();
+      // Phase 2: meeting Docker unlocks Kubernetes, Helm still locked
+      await notifier.recordConceptMeetings([
+        'docker',
+      ], ConceptMeetingKind.storyTaught);
+      expect(await dueIds(), {'docker', 'kubernetes'});
 
-      // Phase 2: Now Kubernetes should also be available
-      loadedGraph = await container.read(knowledgeGraphProvider.future);
-      due = scheduleDueItems(loadedGraph);
-      final dueConceptIds = due.map((q) => q.conceptId).toSet();
-      expect(dueConceptIds.contains('kubernetes'), isTrue);
-      expect(dueConceptIds.contains('helm'), isFalse); // Still locked
+      // Phase 3: meeting Kubernetes unlocks Helm
+      await notifier.recordConceptMeetings([
+        'kubernetes',
+      ], ConceptMeetingKind.storyTaught);
+      expect(await dueIds(), {'docker', 'kubernetes', 'helm'});
 
-      // Master Kubernetes
-      notifier.startSession();
-      // Session should include Kubernetes (and Docker again since nextReview is past)
-      final session = container.read(quizSessionProvider);
-      expect(session.items.any((q) => q.conceptId == 'kubernetes'), isTrue);
-
-      // Rate all items in this session
-      for (var i = 0; i < session.items.length; i++) {
-        notifier.revealAnswer();
-        await notifier.rateItem(FsrsRating.easy);
-      }
-      notifier.reset();
-
-      // Phase 3: Now Helm should be unlocked
-      loadedGraph = await container.read(knowledgeGraphProvider.future);
-      due = scheduleDueItems(loadedGraph);
-      expect(due.any((q) => q.conceptId == 'helm'), isTrue);
+      // The meetings persisted
+      final persisted = await repo.load();
+      expect(persisted.metConceptIds, {'docker', 'kubernetes'});
     });
 
     test('sync detection finds stale documents in graph', () async {

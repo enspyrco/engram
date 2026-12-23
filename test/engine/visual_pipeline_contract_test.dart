@@ -1,25 +1,25 @@
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/engine/graph_analyzer.dart';
 import 'package:engram/src/engine/mastery_state.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test/test.dart';
 
+import '../helpers/concept_schedule_helpers.dart';
+
 // ── Inline helpers ──────────────────────────────────────────────────────
 
-/// Build a graph with a single concept and quiz item for mastery/freshness tests.
-KnowledgeGraph graphWithQuizItems({
+/// Build a graph with one concept, scheduled when [lastReview] is given,
+/// for mastery/freshness tests. With [prerequisiteId], the concept depends
+/// on a prerequisite that has been met when [prerequisiteMet] is true.
+KnowledgeGraph graphWithSchedule({
   String conceptId = 'c1',
-  int interval = 0,
   DateTime? lastReview,
+  double stability = 3.26,
   String? prerequisiteId,
-  int prerequisiteFsrsState = 1,
-  double? difficulty,
-  double? stability,
-  int? fsrsState,
-  int? lapses,
+  bool prerequisiteMet = false,
 }) {
   final concepts = [
     Concept(
@@ -45,37 +45,23 @@ KnowledgeGraph graphWithQuizItems({
         label: 'depends on',
       ),
   ];
-  final quizItems = [
-    QuizItem(
-      id: 'q1',
-      conceptId: conceptId,
-      question: 'Q?',
-      answer: 'A.',
-      interval: interval,
-      nextReview: DateTime.utc(2099),
-      lastReview: lastReview,
-      difficulty: difficulty,
-      stability: stability,
-      fsrsState: fsrsState,
-      lapses: lapses,
-    ),
-    if (prerequisiteId != null)
-      QuizItem(
-        id: 'q_prereq',
-        conceptId: prerequisiteId,
-        question: 'PQ?',
-        answer: 'PA.',
-        interval: 0,
-        nextReview: DateTime.utc(2099),
-        lastReview: null,
-        fsrsState: prerequisiteFsrsState,
-      ),
-  ];
-
   return KnowledgeGraph(
     concepts: concepts,
     relationships: relationships,
-    quizItems: quizItems,
+    conceptSchedules: [
+      if (lastReview != null)
+        testSchedule(
+          conceptId: conceptId,
+          stability: stability,
+          fsrsState: FsrsState.review,
+          lastReview: lastReview,
+          nextReview: DateTime.utc(2099),
+        ),
+    ],
+    conceptMeetings: [
+      if (prerequisiteId != null && prerequisiteMet)
+        testMeeting(prerequisiteId),
+    ],
   );
 }
 
@@ -112,36 +98,32 @@ void main() {
   });
 
   group('masteryStateOf state machine', () {
-    test('locked when prerequisites not graduated', () {
-      // prerequisiteFsrsState=1 means prereq is in learning → dependent is locked
-      final graph = graphWithQuizItems(
+    test('locked when a prerequisite has not been met', () {
+      final graph = graphWithSchedule(
         conceptId: 'dep',
         prerequisiteId: 'prereq',
-        prerequisiteFsrsState: 1,
       );
       final analyzer = GraphAnalyzer(graph);
 
       expect(masteryStateOf('dep', graph, analyzer), MasteryState.locked);
     });
 
-    test('due when unlocked with unreviewed items', () {
-      final graph = graphWithQuizItems();
+    test('due when unlocked with no schedule', () {
+      final graph = graphWithSchedule(
+        conceptId: 'dep',
+        prerequisiteId: 'prereq',
+        prerequisiteMet: true,
+      );
       final analyzer = GraphAnalyzer(graph);
 
-      expect(masteryStateOf('c1', graph, analyzer), MasteryState.due);
+      expect(masteryStateOf('dep', graph, analyzer), MasteryState.due);
     });
 
     test('learning when FSRS retrievability between 0.5 and 0.85', () {
       // stability=5.0, reviewed 30 days ago → R ≈ 0.72 (between due and mastered)
       final now = DateTime.utc(2025, 6, 15);
       final review = now.subtract(const Duration(days: 30));
-      final graph = graphWithQuizItems(
-        lastReview: review,
-        difficulty: 5.0,
-        stability: 5.0,
-        fsrsState: 2,
-        lapses: 0,
-      );
+      final graph = graphWithSchedule(lastReview: review, stability: 5.0);
       final analyzer = GraphAnalyzer(graph);
 
       expect(
@@ -155,12 +137,9 @@ void main() {
       // stability=30.0, reviewed 1 day ago → R ≈ 0.996 (well above 0.85)
       final recentReview = DateTime.utc(2025, 6, 14);
 
-      final graph = graphWithQuizItems(
+      final graph = graphWithSchedule(
         lastReview: recentReview,
-        difficulty: 5.0,
         stability: 30.0,
-        fsrsState: 2,
-        lapses: 0,
       );
       final analyzer = GraphAnalyzer(graph);
 
@@ -179,12 +158,9 @@ void main() {
         // but lastReview > 30 days triggers fading
         final oldReview = DateTime.utc(2025, 5, 1);
 
-        final graph = graphWithQuizItems(
+        final graph = graphWithSchedule(
           lastReview: oldReview,
-          difficulty: 5.0,
           stability: 500.0,
-          fsrsState: 2,
-          lapses: 0,
         );
         final analyzer = GraphAnalyzer(graph);
 
@@ -199,17 +175,11 @@ void main() {
   group('freshnessOf FSRS retrievability', () {
     final now = DateTime.utc(2025, 6, 15);
 
-    /// Build a graph with FSRS items reviewed [days] ago.
+    /// Build a graph with a schedule reviewed [days] ago.
     /// Uses stability=20.0 for predictable retrievability values.
     KnowledgeGraph graphReviewedDaysAgo(int days, {double stability = 20.0}) {
       final review = now.subtract(Duration(days: days));
-      return graphWithQuizItems(
-        lastReview: review,
-        difficulty: 5.0,
-        stability: stability,
-        fsrsState: 2,
-        lapses: 0,
-      );
+      return graphWithSchedule(lastReview: review, stability: stability);
     }
 
     test('1.0 when just reviewed (0 days)', () {
@@ -239,7 +209,7 @@ void main() {
 
     test('low freshness for very old reviews with low stability', () {
       // FSRS power-law decay is slow; even S=1.0, 365d → R ≈ 0.33.
-      // Verify it drops well below 0.5 for old, low-stability items.
+      // Verify it drops well below 0.5 for old, low-stability schedules.
       final r365 = freshnessOf(
         'c1',
         graphReviewedDaysAgo(365, stability: 1.0),
@@ -249,8 +219,8 @@ void main() {
       expect(r365, greaterThan(0.0));
     });
 
-    test('1.0 when no lastReview (non-FSRS items)', () {
-      final graph = graphWithQuizItems(lastReview: null);
+    test('1.0 for a new concept with no schedule', () {
+      final graph = graphWithSchedule();
       expect(freshnessOf('c1', graph, now: now), 1.0);
     });
   });

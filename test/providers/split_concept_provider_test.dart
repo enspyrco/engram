@@ -1,7 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/providers/graph_store_provider.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
@@ -55,7 +54,7 @@ void main() {
   });
 
   group('splitConcept on KnowledgeGraphNotifier', () {
-    test('adds children, relationships, and quiz items to graph', () async {
+    test('adds children and relationships to graph', () async {
       final initialGraph = KnowledgeGraph(
         concepts: [
           Concept(
@@ -104,27 +103,12 @@ void main() {
                 label: 'is part of',
               ),
             ],
-            childQuizItems: [
-              QuizItem.newCard(
-                id: 'q-child1',
-                conceptId: 'child1',
-                question: 'What is child 1?',
-                answer: 'First aspect.',
-              ),
-              QuizItem.newCard(
-                id: 'q-child2',
-                conceptId: 'child2',
-                question: 'What is child 2?',
-                answer: 'Second aspect.',
-              ),
-            ],
           );
 
       final graph = container.read(knowledgeGraphProvider).value;
       expect(graph, isNotNull);
       expect(graph!.concepts.length, 3); // parent + 2 children
       expect(graph.relationships.length, 2);
-      expect(graph.quizItems.length, 2);
 
       // Verify child concept has parent reference
       final child1 = graph.concepts.firstWhere((c) => c.id == 'child1');
@@ -134,6 +118,7 @@ void main() {
       // Verify persisted to database
       final loaded = await repo.load();
       expect(loaded.concepts.length, 3);
+      expect(loaded.relationships.length, 2);
     });
   });
 }

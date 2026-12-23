@@ -1,5 +1,7 @@
+import '../../../engine/fsrs_engine.dart';
 import '../../../models/concept.dart';
-import '../../../models/quiz_item.dart';
+import '../../../models/concept_meeting.dart';
+import '../../../models/concept_schedule.dart';
 import '../../../models/relationship.dart';
 
 /// Shared graph test data for the visual lab.
@@ -7,16 +9,16 @@ import '../../../models/relationship.dart';
 /// Extracted from `GraphLabScreen` so that the graph lab, overlay lab, and glow
 /// lab tabs can all reuse the same concept topology without duplication.
 
-/// Reference timestamp for quiz item scheduling fields.
+/// Reference timestamp for schedule and meeting fields.
 final labNow = DateTime.now().toUtc();
 
 // ---------------------------------------------------------------------------
-// Initial graph: 6 concepts, 5 relationships, 6 quiz items.
+// Initial graph: 6 concepts, 5 relationships, 4 schedules.
 //
 // Topology:
 //   A (mastered)  <-depends on-  B (learning)
 //   A  --relates to-->  C (due)
-//   C  <-depends on-  D (locked -- C is unreviewed so D can't unlock)
+//   C  <-depends on-  D (locked -- C has not been met)
 //   A  <-relates to-  E (fading)
 //   E  <-relates to-  F (mastered)
 //
@@ -97,83 +99,72 @@ final labInitialRelationships = [
   ),
 ];
 
-final labInitialQuizItems = [
-  // A -> mastered: FSRS review state, high stability, recent review
-  QuizItem(
-    id: 'q1',
-    conceptId: 'a',
-    question: 'What is spaced repetition?',
-    answer: 'Reviewing at increasing intervals to combat forgetting',
-    interval: 30,
-    nextReview: labNow.add(const Duration(days: 30)),
-    lastReview: labNow.subtract(const Duration(days: 2)),
-    difficulty: 5.0,
+/// A schedule for the lab, reviewed [reviewedDaysAgo] days ago.
+ConceptSchedule labSchedule(
+  String conceptId, {
+  required double stability,
+  required FsrsState fsrsState,
+  required int reviewedDaysAgo,
+  required int dueInDays,
+}) =>
+    ConceptSchedule.parse(
+      conceptId: conceptId,
+      difficulty: 5.0,
+      stability: stability,
+      fsrsState: fsrsState.value,
+      lapses: 0,
+      lastReview: labNow.subtract(Duration(days: reviewedDaysAgo)),
+      nextReview: labNow.add(Duration(days: dueInDays)),
+      reviewCount: 1,
+    )!;
+
+/// A lab meeting of [conceptId] by a story.
+ConceptMeeting labMeeting(String conceptId) => ConceptMeeting(
+  id: 'met-$conceptId',
+  conceptId: conceptId,
+  metAt: labNow,
+  kind: ConceptMeetingKind.storyTaught,
+);
+
+final labInitialSchedules = [
+  // A -> mastered: review state, high stability, recent review
+  labSchedule(
+    'a',
     stability: 100.0,
-    fsrsState: 2,
-    lapses: 0,
+    fsrsState: FsrsState.review,
+    reviewedDaysAgo: 2,
+    dueInDays: 30,
   ),
-  // B -> learning: FSRS learning state, low stability
-  QuizItem(
-    id: 'q2',
-    conceptId: 'b',
-    question: 'What is the Leitner system?',
-    answer: 'A card-box sorting system for spaced review',
-    interval: 7,
-    nextReview: labNow.add(const Duration(days: 7)),
-    lastReview: labNow.subtract(const Duration(days: 1)),
-    difficulty: 5.0,
+  // B -> learning: learning state, low stability
+  labSchedule(
+    'b',
     stability: 5.0,
-    fsrsState: 1,
-    lapses: 0,
+    fsrsState: FsrsState.learning,
+    reviewedDaysAgo: 1,
+    dueInDays: 7,
   ),
-  // C -> due: never reviewed
-  QuizItem(
-    id: 'q3',
-    conceptId: 'c',
-    question: 'What is active recall?',
-    answer: 'Actively retrieving information from memory',
-    interval: 0,
-    nextReview: labNow,
-    lastReview: null,
-  ),
-  // D -> locked: C is its prerequisite and C is not graduated
-  QuizItem(
-    id: 'q4',
-    conceptId: 'd',
-    question: 'What is FSRS?',
-    answer: 'Free Spaced Repetition Scheduler',
-    interval: 0,
-    nextReview: labNow,
-    lastReview: null,
-  ),
-  // E -> fading: FSRS review state but lastReview > 30 days ago
-  QuizItem(
-    id: 'q5',
-    conceptId: 'e',
-    question: 'What is the forgetting curve?',
-    answer: 'Exponential memory decay over time (Ebbinghaus)',
-    interval: 30,
-    nextReview: labNow,
-    lastReview: labNow.subtract(const Duration(days: 45)),
-    difficulty: 5.0,
+  // C -> due: no schedule (new). D -> locked: C has not been met.
+  // E -> fading: review state but last review > 30 days ago
+  labSchedule(
+    'e',
     stability: 1000.0,
-    fsrsState: 2,
-    lapses: 0,
+    fsrsState: FsrsState.review,
+    reviewedDaysAgo: 45,
+    dueInDays: 0,
   ),
-  // F -> mastered: FSRS review state, high stability, recent review
-  QuizItem(
-    id: 'q6',
-    conceptId: 'f',
-    question: 'What is a memory palace?',
-    answer: 'Method of loci — spatial memory technique',
-    interval: 25,
-    nextReview: labNow.add(const Duration(days: 25)),
-    lastReview: labNow.subtract(const Duration(days: 3)),
-    difficulty: 5.0,
+  // F -> mastered: review state, high stability, recent review
+  labSchedule(
+    'f',
     stability: 80.0,
-    fsrsState: 2,
-    lapses: 0,
+    fsrsState: FsrsState.review,
+    reviewedDaysAgo: 3,
+    dueInDays: 25,
   ),
+];
+
+/// Every scheduled concept in the initial graph has been met; C has not.
+final labInitialMeetings = [
+  for (final id in ['a', 'b', 'e', 'f']) labMeeting(id),
 ];
 
 // ---------------------------------------------------------------------------
@@ -255,59 +246,17 @@ final labBatch2Relationships = [
   ),
 ];
 
-final labBatch2QuizItems = [
-  // G -> learning: FSRS learning state
-  QuizItem(
-    id: 'q7',
-    conceptId: 'g',
-    question: 'What is interleaving?',
-    answer: 'Mixing different topics during study sessions',
-    interval: 7,
-    nextReview: labNow.add(const Duration(days: 7)),
-    lastReview: labNow.subtract(const Duration(days: 1)),
-    difficulty: 5.0,
+final labBatch2Schedules = [
+  // G -> learning: learning state
+  labSchedule(
+    'g',
     stability: 5.0,
-    fsrsState: 1,
-    lapses: 0,
+    fsrsState: FsrsState.learning,
+    reviewedDaysAgo: 1,
+    dueInDays: 7,
   ),
-  // H -> due: never reviewed
-  QuizItem(
-    id: 'q8',
-    conceptId: 'h',
-    question: 'What is desirable difficulty?',
-    answer: 'Making learning harder to improve retention',
-    interval: 0,
-    nextReview: labNow,
-    lastReview: null,
-  ),
-  // I -> locked (depends on C which is due)
-  QuizItem(
-    id: 'q9',
-    conceptId: 'i',
-    question: 'What is the testing effect?',
-    answer: 'Taking tests improves long-term retention',
-    interval: 0,
-    nextReview: labNow,
-    lastReview: null,
-  ),
-  // J -> locked (depends on H which is due)
-  QuizItem(
-    id: 'q10',
-    conceptId: 'j',
-    question: 'What is elaborative interrogation?',
-    answer: 'Asking why and how to deepen understanding',
-    interval: 0,
-    nextReview: labNow,
-    lastReview: null,
-  ),
-  // K -> due: never reviewed
-  QuizItem(
-    id: 'q11',
-    conceptId: 'k',
-    question: 'What is dual coding?',
-    answer: 'Combining verbal and visual information',
-    interval: 0,
-    nextReview: labNow,
-    lastReview: null,
-  ),
+  // H, K -> due: no schedule. I -> locked (C not met). J -> locked (H not
+  // met).
 ];
+
+final labBatch2Meetings = [labMeeting('g')];

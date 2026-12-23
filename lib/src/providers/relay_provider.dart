@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/concept_schedule.dart';
 import '../models/nudge.dart';
 import '../models/relay_challenge.dart';
 import 'auth_provider.dart';
@@ -84,6 +85,27 @@ class RelayNotifier extends AsyncNotifier<List<RelayChallenge>> {
     );
 
     await teamRepo.updateRelay(updated);
+  }
+
+  /// Completes each uncompleted leg the current user claimed for
+  /// [schedule]'s concept, once that concept is mastered for unlock.
+  ///
+  /// Called after a review writes [schedule].
+  Future<void> completeLegsMasteredBy(ConceptSchedule schedule) async {
+    if (!schedule.isMasteredForUnlock) return;
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+
+    for (final relay in state.value ?? const <RelayChallenge>[]) {
+      for (var i = 0; i < relay.legs.length; i++) {
+        final leg = relay.legs[i];
+        if (leg.conceptId == schedule.conceptId &&
+            leg.claimedByUid == uid &&
+            leg.completedAt == null) {
+          await completeLeg(relay.id, i);
+        }
+      }
+    }
   }
 
   /// Complete a leg in a relay challenge. Awards glory points.

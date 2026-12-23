@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../models/concept.dart';
+import '../models/concept_meeting.dart';
+import '../models/concept_schedule.dart';
 import '../models/knowledge_graph.dart';
-import '../models/quiz_item.dart';
 import '../models/relationship.dart';
 import '../models/topic.dart';
 import 'clock_provider.dart';
@@ -81,21 +83,53 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
     state = AsyncData(await repo.load());
   }
 
-  Future<void> updateQuizItem(QuizItem updated) async {
+  /// Puts [schedule] on the graph and persists it.
+  Future<void> updateConceptSchedule(ConceptSchedule schedule) async {
     final current = state.value;
     if (current == null) return;
 
-    final newGraph = current.withUpdatedQuizItem(updated);
-    state = AsyncData(newGraph);
+    state = AsyncData(current.withConceptSchedule(schedule));
 
     // Storage is best-effort — in-memory state is already correct.
     try {
       final repo = ref.read(graphRepositoryProvider);
-      await repo.updateQuizItem(updated);
+      await repo.saveConceptSchedule(schedule);
     } catch (e) {
       // Swallow storage errors so callers using unawaited() don't leak
       // uncaught futures. Log so failures are visible during debugging.
-      debugPrint('[KnowledgeGraph] Storage error in updateQuizItem: $e');
+      debugPrint('[KnowledgeGraph] Storage error in updateConceptSchedule: $e');
+    }
+  }
+
+  /// Records that the learner met each of [conceptIds] now, by [kind], and
+  /// persists the meetings.
+  Future<void> recordConceptMeetings(
+    Iterable<String> conceptIds,
+    ConceptMeetingKind kind,
+  ) async {
+    final metAt = ref.read(clockProvider)();
+    final meetings = [
+      for (final conceptId in conceptIds.toSet())
+        ConceptMeeting(
+          id: const Uuid().v4(),
+          conceptId: conceptId,
+          metAt: metAt,
+          kind: kind,
+        ),
+    ];
+    if (meetings.isEmpty) return;
+
+    final current = state.value;
+    if (current != null) {
+      state = AsyncData(current.withConceptMeetings(meetings));
+    }
+
+    // Storage is best-effort — in-memory state is already correct.
+    try {
+      final repo = ref.read(graphRepositoryProvider);
+      await repo.addConceptMeetings(meetings);
+    } catch (e) {
+      debugPrint('[KnowledgeGraph] Storage error in recordConceptMeetings: $e');
     }
   }
 
@@ -130,14 +164,12 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
   Future<void> splitConcept({
     required List<Concept> children,
     required List<Relationship> childRelationships,
-    required List<QuizItem> childQuizItems,
   }) async {
     final current = await future;
 
     final newGraph = current.withConceptSplit(
       children: children,
       childRelationships: childRelationships,
-      childQuizItems: childQuizItems,
     );
     state = AsyncData(newGraph);
 
@@ -145,7 +177,6 @@ class KnowledgeGraphNotifier extends AsyncNotifier<KnowledgeGraph> {
     await repo.saveSplitData(
       concepts: children,
       relationships: childRelationships,
-      quizItems: childQuizItems,
     );
   }
 

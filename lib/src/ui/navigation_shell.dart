@@ -10,7 +10,6 @@ import 'screens/dashboard_screen.dart';
 import 'screens/friends_screen.dart';
 import 'screens/graph_lab_screen.dart';
 import 'screens/ingest_screen.dart';
-import 'screens/quiz_screen.dart';
 import 'screens/settings_screen.dart';
 
 /// Global key to access NavigationShell state for notification deep-linking.
@@ -30,7 +29,6 @@ class NavigationShellState extends ConsumerState<NavigationShell>
   static const _screens = <Widget>[
     GraphLabScreen(),
     DashboardScreen(),
-    QuizScreen(),
     IngestScreen(),
     FriendsScreen(),
     SettingsScreen(),
@@ -117,11 +115,6 @@ class NavigationShellState extends ConsumerState<NavigationShell>
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard),
             label: 'Dashboard',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.quiz_outlined),
-            selectedIcon: Icon(Icons.quiz),
-            label: 'Quiz',
           ),
           NavigationDestination(
             icon: Icon(Icons.download_outlined),

@@ -16,6 +16,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
+import '../helpers/concept_schedule_helpers.dart';
+
 class MockUser extends Mock implements User {}
 
 void main() {
@@ -119,6 +121,29 @@ void main() {
       container.dispose();
     });
 
+    test('local schedules and meetings alone keep Firestore out', () async {
+      await driftRepo.saveConceptSchedule(testSchedule(conceptId: 'c-local'));
+      await driftRepo.addConceptMeetings([testMeeting('c-local')]);
+      await seedFirestoreData([
+        Concept(
+          id: 'c-remote',
+          name: 'Remote concept',
+          description: 'Should not appear',
+          sourceDocumentId: 'doc2',
+        ),
+      ]);
+
+      final container = makeContainer(user: mockUser);
+      container.listen(authStateProvider, (_, _) {});
+      await container.read(authStateProvider.future);
+      final graph = await container.read(knowledgeGraphProvider.future);
+
+      expect(graph.concepts, isEmpty);
+      expect(graph.scheduleOf('c-local'), isNotNull);
+      expect(graph.metConceptIds, {'c-local'});
+      container.dispose();
+    });
+
     test('empty local + non-empty Firestore — seeds Drift', () async {
       // Populate Firestore with data
       await seedFirestoreData([
@@ -155,7 +180,8 @@ void main() {
 
       expect(graph.concepts, isEmpty);
       expect(graph.relationships, isEmpty);
-      expect(graph.quizItems, isEmpty);
+      expect(graph.conceptSchedules, isEmpty);
+      expect(graph.conceptMeetings, isEmpty);
       container.dispose();
     });
 

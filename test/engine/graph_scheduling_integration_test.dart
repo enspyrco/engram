@@ -2,9 +2,10 @@ import 'package:engram/src/engine/graph_analyzer.dart';
 import 'package:engram/src/engine/scheduler.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:test/test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 /// Integration test: build a graph with a dependency chain
 /// compose → containers → images, then verify scheduling respects it.
@@ -24,37 +25,13 @@ Relationship _dep(String from, String to) => Relationship(
   label: 'depends on',
 );
 
-/// FSRS quiz item. [fsrsState] >= 2 means graduated (unlocks dependents).
-QuizItem _quiz(
-  String id,
-  String conceptId, {
-  int fsrsState = 1,
-  DateTime? nextReview,
-}) => QuizItem(
-  id: id,
-  conceptId: conceptId,
-  question: 'Q about $conceptId?',
-  answer: 'A about $conceptId.',
-  interval: 1,
-  nextReview: nextReview ?? DateTime.utc(2025, 6, 1),
-  lastReview: null,
-  difficulty: 5.0,
-  stability: 3.26,
-  fsrsState: fsrsState,
-  lapses: 0,
-);
-
 void main() {
   final now = DateTime.utc(2025, 6, 15, 12, 0);
 
   group('Graph scheduling integration', () {
-    // Dependency chain: compose → containers → images
-    // All items are due.
-    KnowledgeGraph buildGraph({
-      bool imagesMastered = false,
-      bool containersMastered = false,
-      bool composeMastered = false,
-    }) {
+    // Dependency chain: compose → containers → images.
+    // No concept has a schedule yet, so every unlocked concept is due.
+    KnowledgeGraph buildGraph({Set<String> met = const {}}) {
       return KnowledgeGraph(
         concepts: [
           _concept('compose'),
@@ -65,53 +42,45 @@ void main() {
           _dep('compose', 'containers'),
           _dep('containers', 'images'),
         ],
-        quizItems: [
-          _quiz('q-images', 'images', fsrsState: imagesMastered ? 2 : 1),
-          _quiz(
-            'q-containers',
-            'containers',
-            fsrsState: containersMastered ? 2 : 1,
-          ),
-          _quiz('q-compose', 'compose', fsrsState: composeMastered ? 2 : 1),
-        ],
+        conceptMeetings: testMeetings(met),
       );
     }
 
-    test('initially only foundational items are scheduled', () {
+    test('initially only foundational concepts are scheduled', () {
       final graph = buildGraph();
-      final due = scheduleDueItems(graph, now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
       // Only images (the foundational concept) should appear
       expect(due.length, 1);
-      expect(due.first.id, 'q-images');
+      expect(due.first.id, 'images');
     });
 
-    test('mastering images unlocks containers', () {
-      final graph = buildGraph(imagesMastered: true);
-      final due = scheduleDueItems(graph, now: now);
+    test('meeting images unlocks containers', () {
+      final graph = buildGraph(met: {'images'});
+      final due = scheduleDueConcepts(graph, now: now);
 
-      expect(due.map((i) => i.id), containsAll(['q-images', 'q-containers']));
+      expect(due.map((c) => c.id), containsAll(['images', 'containers']));
       expect(due.length, 2);
     });
 
-    test('mastering images + containers unlocks compose', () {
-      final graph = buildGraph(imagesMastered: true, containersMastered: true);
-      final due = scheduleDueItems(graph, now: now);
+    test('meeting images + containers unlocks compose', () {
+      final graph = buildGraph(met: {'images', 'containers'});
+      final due = scheduleDueConcepts(graph, now: now);
 
       expect(due.length, 3);
       expect(
-        due.map((i) => i.id),
-        containsAll(['q-images', 'q-containers', 'q-compose']),
+        due.map((c) => c.id),
+        containsAll(['images', 'containers', 'compose']),
       );
     });
 
-    test('foundational items sort before non-foundational', () {
-      // images mastered, both containers and images are due
+    test('foundational concepts sort before non-foundational', () {
+      // images met, both containers and images are due
       // images is foundational → should come first
-      final graph = buildGraph(imagesMastered: true);
-      final due = scheduleDueItems(graph, now: now);
+      final graph = buildGraph(met: {'images'});
+      final due = scheduleDueConcepts(graph, now: now);
 
-      expect(due.first.id, 'q-images');
+      expect(due.first.id, 'images');
     });
 
     test('GraphAnalyzer tracks locked/unlocked correctly through chain', () {
@@ -126,8 +95,8 @@ void main() {
       );
       expect(analyzer.hasCycles(), isFalse);
 
-      // After mastering images
-      final graph2 = buildGraph(imagesMastered: true);
+      // After meeting images
+      final graph2 = buildGraph(met: {'images'});
       final analyzer2 = GraphAnalyzer(graph2);
       expect(
         analyzer2.unlockedConcepts,
@@ -135,8 +104,8 @@ void main() {
       );
       expect(analyzer2.lockedConcepts, ['compose']);
 
-      // After mastering images + containers
-      final graph3 = buildGraph(imagesMastered: true, containersMastered: true);
+      // After meeting images + containers
+      final graph3 = buildGraph(met: {'images', 'containers'});
       final analyzer3 = GraphAnalyzer(graph3);
       expect(
         analyzer3.unlockedConcepts,
@@ -168,29 +137,27 @@ void main() {
             label: 'is a type of',
           ),
         ],
-        quizItems: [_quiz('q-a', 'a'), _quiz('q-b', 'b'), _quiz('q-c', 'c')],
       );
 
-      final due = scheduleDueItems(graph, now: now);
+      final due = scheduleDueConcepts(graph, now: now);
 
       // b and c should be scheduled (b is foundational, c has no dependency edges)
-      // a is locked (depends on b which is unmastered)
-      expect(due.map((i) => i.id), unorderedEquals(['q-b', 'q-c']));
+      // a is locked (depends on b, which has not been met)
+      expect(due.map((c) => c.id), unorderedEquals(['b', 'c']));
     });
 
     test('cycle detection works in integration', () {
       final graph = KnowledgeGraph(
         concepts: [_concept('a'), _concept('b')],
         relationships: [_dep('a', 'b'), _dep('b', 'a')],
-        quizItems: [_quiz('q-a', 'a'), _quiz('q-b', 'b')],
       );
 
       final analyzer = GraphAnalyzer(graph);
       expect(analyzer.hasCycles(), isTrue);
 
-      // With a cycle, neither concept's prerequisites are mastered
+      // With a cycle, neither concept's prerequisite has been met
       // (a needs b, b needs a), so both are locked
-      final due = scheduleDueItems(graph, now: now);
+      final due = scheduleDueConcepts(graph, now: now);
       expect(due, isEmpty);
     });
   });

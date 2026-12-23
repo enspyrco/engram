@@ -1,12 +1,14 @@
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
 import 'package:engram/src/models/network_health.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/providers/catastrophe_provider.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
 import 'package:engram/src/providers/network_health_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('CatastropheProvider', () {
@@ -34,15 +36,13 @@ void main() {
         concepts: [
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
+        conceptSchedules: [
+          testSchedule(
             conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
+            stability: 30.0,
+            fsrsState: FsrsState.review,
             lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
         ],
       );
@@ -68,17 +68,7 @@ void main() {
         concepts: [
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
+        // No schedule: the concept is new and due
       );
 
       container.read(knowledgeGraphProvider.notifier).setGraph(degradedGraph);
@@ -131,17 +121,7 @@ void main() {
         concepts: [
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
+        // No schedule: the concept is new and due
       );
       container.read(knowledgeGraphProvider.notifier).setGraph(degradedGraph);
 
@@ -177,26 +157,7 @@ void main() {
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
           Concept(id: 'b', name: 'B', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
-            conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-          QuizItem(
-            id: 'q2',
-            conceptId: 'b',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 0,
-            nextReview: DateTime.utc(2020),
-            lastReview: null,
-          ),
-        ],
+        // No schedule: the concept is new and due
       );
 
       container.read(knowledgeGraphProvider.notifier).setGraph(degradedGraph);
@@ -211,32 +172,20 @@ void main() {
           Concept(id: 'a', name: 'A', description: '', sourceDocumentId: 'd'),
           Concept(id: 'b', name: 'B', description: '', sourceDocumentId: 'd'),
         ],
-        quizItems: [
-          QuizItem(
-            id: 'q1',
+        conceptSchedules: [
+          testSchedule(
             conceptId: 'a',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: recentReview,
-            difficulty: 5.0,
             stability: 30.0,
-            fsrsState: 2,
-            lapses: 0,
+            fsrsState: FsrsState.review,
+            lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
-          QuizItem(
-            id: 'q2',
+          testSchedule(
             conceptId: 'b',
-            question: 'Q?',
-            answer: 'A.',
-            interval: 25,
-            nextReview: DateTime.utc(2099),
-            lastReview: recentReview,
-            difficulty: 5.0,
             stability: 30.0,
-            fsrsState: 2,
-            lapses: 0,
+            fsrsState: FsrsState.review,
+            lastReview: recentReview,
+            nextReview: DateTime.utc(2099),
           ),
         ],
       );

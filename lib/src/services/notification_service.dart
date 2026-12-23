@@ -57,9 +57,10 @@ NotificationCopy buildNotificationCopy({
   );
 }
 
-/// Callback for when a notification is tapped. Navigates to the Quiz tab.
+/// Callback for when a notification is tapped. Navigates to the Dashboard
+/// tab.
 void onNotificationTap(NotificationResponse response) {
-  navigationShellKey.currentState?.navigateToTab(1); // Quiz tab
+  navigationShellKey.currentState?.navigateToTab(1); // Dashboard tab
 }
 
 class NotificationService {

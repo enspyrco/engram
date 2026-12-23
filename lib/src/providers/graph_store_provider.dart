@@ -50,7 +50,8 @@ Future<void> seedFromFirestoreIfNeeded(Ref ref) async {
   final isEmpty =
       localGraph.concepts.isEmpty &&
       localGraph.relationships.isEmpty &&
-      localGraph.quizItems.isEmpty &&
+      localGraph.conceptSchedules.isEmpty &&
+      localGraph.conceptMeetings.isEmpty &&
       localGraph.documentMetadata.isEmpty;
 
   if (!isEmpty) return;
@@ -66,7 +67,6 @@ Future<void> seedFromFirestoreIfNeeded(Ref ref) async {
     final remoteIsEmpty =
         remoteGraph.concepts.isEmpty &&
         remoteGraph.relationships.isEmpty &&
-        remoteGraph.quizItems.isEmpty &&
         remoteGraph.documentMetadata.isEmpty;
 
     // The check above only spares a Firestore read; seedEmpty decides, in

@@ -1,5 +1,7 @@
 # Scheduling Constraints (FSRS + SM-2 Legacy)
 
+> **Retired.** Quiz cards and predicted difficulty are gone (`docs/design/retire-quiz-cards/DESIGN.md`). Extraction no longer predicts difficulty; each concept's FSRS schedule starts from its first graded review. This page describes the retired card-based loop and is kept for history only.
+
 ## The Closed Loop: Extraction Informs Scheduling
 
 Unlike SM-2 (where scheduling state is applied AFTER extraction with no extraction-time input), **FSRS allows Claude to predict quiz item difficulty at extraction time**. This predicted difficulty becomes the initial D₀ for FSRS scheduling.

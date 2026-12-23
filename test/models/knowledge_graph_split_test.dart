@@ -1,12 +1,13 @@
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:test/test.dart';
 
+import '../helpers/concept_schedule_helpers.dart';
+
 void main() {
   group('withConceptSplit', () {
-    test('adds children, relationships, and quiz items', () {
+    test('adds children and relationships', () {
       final graph = KnowledgeGraph(
         concepts: [
           Concept(
@@ -49,25 +50,11 @@ void main() {
             label: 'is part of',
           ),
         ],
-        childQuizItems: [
-          QuizItem.newCard(
-            id: 'q-child1',
-            conceptId: 'child1',
-            question: 'Q1?',
-            answer: 'A1.',
-          ),
-          QuizItem.newCard(
-            id: 'q-child2',
-            conceptId: 'child2',
-            question: 'Q2?',
-            answer: 'A2.',
-          ),
-        ],
       );
 
       expect(result.concepts.length, 3); // parent + 2 children
       expect(result.relationships.length, 2);
-      expect(result.quizItems.length, 2);
+      expect(result.conceptSchedules, isEmpty);
 
       // Original parent still present
       expect(result.concepts.any((c) => c.id == 'parent'), isTrue);
@@ -88,14 +75,8 @@ void main() {
             sourceDocumentId: 'doc1',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q-existing',
-            conceptId: 'existing',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [testSchedule(conceptId: 'existing')],
+        conceptMeetings: [testMeeting('existing')],
       );
 
       final result = graph.withConceptSplit(
@@ -109,12 +90,12 @@ void main() {
           ),
         ],
         childRelationships: [],
-        childQuizItems: [],
       );
 
       // Original data preserved
       expect(result.concepts.any((c) => c.id == 'existing'), isTrue);
-      expect(result.quizItems.any((q) => q.id == 'q-existing'), isTrue);
+      expect(result.scheduleOf('existing'), isNotNull);
+      expect(result.metConceptIds, {'existing'});
 
       // New child added
       expect(result.concepts.any((c) => c.id == 'new-child'), isTrue);

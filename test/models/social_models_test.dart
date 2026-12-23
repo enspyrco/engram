@@ -1,4 +1,3 @@
-import 'package:engram/src/models/challenge.dart';
 import 'package:engram/src/models/friend.dart';
 import 'package:engram/src/models/mastery_snapshot.dart';
 import 'package:engram/src/models/nudge.dart';
@@ -59,66 +58,6 @@ void main() {
       final friend = Friend.fromJson(const {'uid': 'f1', 'displayName': 'Bob'});
 
       expect(friend.masterySnapshot, isNull);
-    });
-  });
-
-  group('Challenge', () {
-    test('fromJson/toJson round-trip', () {
-      final challenge = Challenge(
-        id: 'c1',
-        fromUid: 'user1',
-        fromName: 'Alice',
-        toUid: 'user2',
-        quizItemSnapshot: const {
-          'question': 'What is Dart?',
-          'answer': 'A language',
-        },
-        conceptName: 'Dart',
-        createdAt: DateTime.utc(2025, 6, 1),
-        status: ChallengeStatus.pending,
-      );
-
-      final json = challenge.toJson();
-      final restored = Challenge.fromJson(json);
-
-      expect(restored.id, 'c1');
-      expect(restored.fromUid, 'user1');
-      expect(restored.conceptName, 'Dart');
-      expect(restored.status, ChallengeStatus.pending);
-    });
-
-    test('withStatus creates new instance', () {
-      final challenge = Challenge(
-        id: 'c1',
-        fromUid: 'user1',
-        fromName: 'Alice',
-        toUid: 'user2',
-        quizItemSnapshot: const {},
-        conceptName: 'Dart',
-        createdAt: DateTime.utc(2025, 6, 1),
-      );
-
-      final accepted = challenge.withStatus(ChallengeStatus.accepted);
-      expect(accepted.status, ChallengeStatus.accepted);
-      expect(challenge.status, ChallengeStatus.pending); // original unchanged
-    });
-
-    test('withStatus includes score', () {
-      final challenge = Challenge(
-        id: 'c1',
-        fromUid: 'user1',
-        fromName: 'Alice',
-        toUid: 'user2',
-        quizItemSnapshot: const {},
-        conceptName: 'Dart',
-        createdAt: DateTime.utc(2025, 6, 1),
-      );
-
-      final completed = challenge.withStatus(
-        ChallengeStatus.completed,
-        score: 4,
-      );
-      expect(completed.score, 4);
     });
   });
 

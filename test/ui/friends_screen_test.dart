@@ -1,9 +1,7 @@
-import 'package:engram/src/models/challenge.dart';
 import 'package:engram/src/models/friend.dart';
 import 'package:engram/src/models/mastery_snapshot.dart';
 import 'package:engram/src/models/nudge.dart';
 import 'package:engram/src/providers/auth_provider.dart';
-import 'package:engram/src/providers/challenge_provider.dart';
 import 'package:engram/src/providers/friends_provider.dart';
 import 'package:engram/src/providers/nudge_provider.dart';
 import 'package:engram/src/ui/screens/friends_screen.dart';
@@ -18,14 +16,6 @@ class _PreloadedFriendsNotifier extends FriendsNotifier {
 
   @override
   Future<List<Friend>> build() async => _friends;
-}
-
-class _PreloadedChallengeNotifier extends ChallengeNotifier {
-  _PreloadedChallengeNotifier(this._challenges);
-  final List<Challenge> _challenges;
-
-  @override
-  Future<List<Challenge>> build() async => _challenges;
 }
 
 class _PreloadedNudgeNotifier extends NudgeNotifier {
@@ -49,7 +39,6 @@ void main() {
 
     Widget buildApp({
       List<Friend> friends = const [],
-      List<Challenge> challenges = const [],
       List<Nudge> nudges = const [],
     }) {
       return ProviderScope(
@@ -57,9 +46,6 @@ void main() {
           firebaseAuthProvider.overrideWithValue(mockAuth),
           friendsProvider.overrideWith(
             () => _PreloadedFriendsNotifier(friends),
-          ),
-          challengeProvider.overrideWith(
-            () => _PreloadedChallengeNotifier(challenges),
           ),
           nudgeProvider.overrideWith(() => _PreloadedNudgeNotifier(nudges)),
         ],
@@ -103,31 +89,6 @@ void main() {
       expect(find.text('Bob'), findsOneWidget);
       expect(find.text('10/20'), findsOneWidget);
       expect(find.text('3-day streak'), findsOneWidget);
-    });
-
-    testWidgets('shows incoming challenge card', (tester) async {
-      await tester.pumpWidget(
-        buildApp(
-          friends: [const Friend(uid: 'user2', displayName: 'Bob')],
-          challenges: [
-            Challenge(
-              id: 'c1',
-              fromUid: 'user2',
-              fromName: 'Bob',
-              toUid: 'user1',
-              quizItemSnapshot: const {},
-              conceptName: 'Dart basics',
-              createdAt: DateTime.utc(2025, 6),
-            ),
-          ],
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('Bob challenges you!'), findsOneWidget);
-      expect(find.text('Topic: Dart basics'), findsOneWidget);
-      expect(find.text('Accept'), findsOneWidget);
-      expect(find.text('Decline'), findsOneWidget);
     });
 
     testWidgets('shows incoming nudge card', (tester) async {

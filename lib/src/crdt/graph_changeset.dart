@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
-import '../models/rubric.dart';
+import '../engine/fsrs_engine.dart';
+import '../models/concept_meeting.dart';
 import '../storage/drift/engram_database.dart';
 import '../storage/drift/type_converters.dart';
 
@@ -20,7 +21,8 @@ class GraphChangeset {
   const GraphChangeset({
     this.concepts = const [],
     this.relationships = const [],
-    this.quizItems = const [],
+    this.conceptSchedules = const [],
+    this.conceptMeetings = const [],
     this.documents = const [],
     this.topics = const [],
     this.topicDocuments = const [],
@@ -37,7 +39,14 @@ class GraphChangeset {
         json['drift_relationships'],
         _relationshipFromJson,
       ),
-      quizItems: _parseList(json['drift_quiz_items'], _quizItemFromJson),
+      conceptSchedules: _parseRows(
+        json['concept_schedules'],
+        _conceptScheduleFromJson,
+      ),
+      conceptMeetings: _parseRows(
+        json['concept_meetings'],
+        _conceptMeetingFromJson,
+      ),
       documents: _parseList(json['drift_documents'], _documentFromJson),
       topics: _parseList(json['drift_topics'], _topicFromJson),
       topicDocuments: _parseList(
@@ -49,7 +58,8 @@ class GraphChangeset {
 
   final List<DriftConcept> concepts;
   final List<DriftRelationship> relationships;
-  final List<DriftQuizItem> quizItems;
+  final List<ConceptScheduleRow> conceptSchedules;
+  final List<ConceptMeetingRow> conceptMeetings;
   final List<DriftDocument> documents;
   final List<DriftTopic> topics;
   final List<DriftTopicDocument> topicDocuments;
@@ -58,7 +68,8 @@ class GraphChangeset {
   bool get isEmpty =>
       concepts.isEmpty &&
       relationships.isEmpty &&
-      quizItems.isEmpty &&
+      conceptSchedules.isEmpty &&
+      conceptMeetings.isEmpty &&
       documents.isEmpty &&
       topics.isEmpty &&
       topicDocuments.isEmpty;
@@ -67,7 +78,8 @@ class GraphChangeset {
   int get recordCount =>
       concepts.length +
       relationships.length +
-      quizItems.length +
+      conceptSchedules.length +
+      conceptMeetings.length +
       documents.length +
       topics.length +
       topicDocuments.length;
@@ -88,8 +100,11 @@ class GraphChangeset {
     for (final r in relationships) {
       if (r.hlc.compareTo(best) > 0) best = r.hlc;
     }
-    for (final q in quizItems) {
-      if (q.hlc.compareTo(best) > 0) best = q.hlc;
+    for (final s in conceptSchedules) {
+      if (s.hlc.compareTo(best) > 0) best = s.hlc;
+    }
+    for (final m in conceptMeetings) {
+      if (m.hlc.compareTo(best) > 0) best = m.hlc;
     }
     for (final d in documents) {
       if (d.hlc.compareTo(best) > 0) best = d.hlc;
@@ -105,16 +120,20 @@ class GraphChangeset {
 
   /// Serializes to wire format using SQL column names.
   ///
-  /// TypeConverter columns (`tags`, `type`, `rubric`) are serialized through their
-  /// `toSql()` methods so the wire format uses raw SQL values.
+  /// TypeConverter columns (`tags`, `type`, `passages`, `fsrs_state`, `kind`)
+  /// are serialized through their `toSql()` methods so the wire format uses
+  /// raw SQL values.
   Map<String, List<Map<String, Object?>>> toJson() {
     return {
       if (concepts.isNotEmpty)
         'drift_concepts': concepts.map(_conceptToJson).toList(),
       if (relationships.isNotEmpty)
         'drift_relationships': relationships.map(_relationshipToJson).toList(),
-      if (quizItems.isNotEmpty)
-        'drift_quiz_items': quizItems.map(_quizItemToJson).toList(),
+      if (conceptSchedules.isNotEmpty)
+        'concept_schedules':
+            conceptSchedules.map(_conceptScheduleToJson).toList(),
+      if (conceptMeetings.isNotEmpty)
+        'concept_meetings': conceptMeetings.map(_conceptMeetingToJson).toList(),
       if (documents.isNotEmpty)
         'drift_documents': documents.map(_documentToJson).toList(),
       if (topics.isNotEmpty) 'drift_topics': topics.map(_topicToJson).toList(),
@@ -129,7 +148,8 @@ class GraphChangeset {
   // ---------------------------------------------------------------------------
 
   static const _tagsConverter = IListStringConverter();
-  static const _rubricConverter = IListStringConverter();
+  static const _fsrsStateConverter = FsrsStateConverter();
+  static const _meetingKindConverter = ConceptMeetingKindConverter();
   static const _typeConverter = RelationshipTypeConverter();
   static const _passagesConverter = SourcePassageListConverter();
 
@@ -157,26 +177,25 @@ class GraphChangeset {
     'is_deleted': r.isDeleted ? 1 : 0,
   };
 
-  static Map<String, Object?> _quizItemToJson(DriftQuizItem q) => {
-    'id': q.id,
-    'concept_id': q.conceptId,
-    'question': q.question,
-    'answer': q.answer,
-    'interval': q.interval,
-    'next_review': q.nextReview,
-    'last_review': q.lastReview,
-    'difficulty': q.difficulty,
-    'stability': q.stability,
-    'fsrs_state': q.fsrsState,
-    'lapses': q.lapses,
-    'predicted_difficulty': q.predictedDifficulty,
-    'review_count': q.reviewCount,
-    'rubric': switch (q.rubric) {
-      final rubric? => _rubricConverter.toSql(rubric),
-      null => null,
-    },
-    'hlc': q.hlc,
-    'is_deleted': q.isDeleted ? 1 : 0,
+  static Map<String, Object?> _conceptScheduleToJson(ConceptScheduleRow s) => {
+    'concept_id': s.conceptId,
+    'difficulty': s.difficulty,
+    'stability': s.stability,
+    'fsrs_state': _fsrsStateConverter.toSql(s.fsrsState),
+    'lapses': s.lapses,
+    'last_review': s.lastReview,
+    'next_review': s.nextReview,
+    'review_count': s.reviewCount,
+    'hlc': s.hlc,
+    'is_deleted': s.isDeleted ? 1 : 0,
+  };
+
+  static Map<String, Object?> _conceptMeetingToJson(ConceptMeetingRow m) => {
+    'id': m.id,
+    'concept_id': m.conceptId,
+    'met_at': m.metAt,
+    'kind': _meetingKindConverter.toSql(m.kind),
+    'hlc': m.hlc,
   };
 
   static Map<String, Object?> _documentToJson(DriftDocument d) => {
@@ -221,6 +240,12 @@ class GraphChangeset {
     return list.map((e) => parser(e as Map<String, dynamic>)).toList();
   }
 
+  /// Like [_parseList], dropping the rows [parser] returns null for.
+  static List<T> _parseRows<T extends Object>(
+    dynamic raw,
+    T? Function(Map<String, dynamic>) parser,
+  ) => _parseList(raw, parser).nonNulls.toList();
+
   static DriftConcept _conceptFromJson(Map<String, dynamic> m) {
     return DriftConcept(
       id: m['id'] as String,
@@ -256,29 +281,36 @@ class GraphChangeset {
     );
   }
 
-  static DriftQuizItem _quizItemFromJson(Map<String, dynamic> m) {
-    return DriftQuizItem(
-      id: m['id'] as String,
+  /// A peer's schedule row, or null when its FSRS state is not one this
+  /// version knows.
+  static ConceptScheduleRow? _conceptScheduleFromJson(Map<String, dynamic> m) {
+    final state = FsrsState.parse(m['fsrs_state'] as int);
+    if (state == null) return null;
+    return ConceptScheduleRow(
       conceptId: m['concept_id'] as String,
-      question: m['question'] as String,
-      answer: m['answer'] as String,
-      interval: m['interval'] as int,
+      difficulty: (m['difficulty'] as num).toDouble(),
+      stability: (m['stability'] as num).toDouble(),
+      fsrsState: state,
+      lapses: m['lapses'] as int,
+      lastReview: m['last_review'] as String,
       nextReview: m['next_review'] as String,
-      lastReview: m['last_review'] as String?,
-      difficulty: (m['difficulty'] as num?)?.toDouble(),
-      stability: (m['stability'] as num?)?.toDouble(),
-      fsrsState: m['fsrs_state'] as int?,
-      lapses: m['lapses'] as int?,
-      predictedDifficulty: (m['predicted_difficulty'] as num?)?.toDouble(),
       reviewCount: m['review_count'] as int,
-      // A peer's rubric is validated here, so the column only ever holds a
-      // canonical Rubric or NULL.
-      rubric: switch (m['rubric']) {
-        final String sql => Rubric.parseJsonText(sql)?.criteria,
-        _ => null,
-      },
       hlc: m['hlc'] as String,
       isDeleted: _parseBool(m['is_deleted']),
+    );
+  }
+
+  /// A peer's meeting row, or null when it was met in a way this version
+  /// doesn't know.
+  static ConceptMeetingRow? _conceptMeetingFromJson(Map<String, dynamic> m) {
+    final kind = ConceptMeetingKind.parse(m['kind'] as String);
+    if (kind == null) return null;
+    return ConceptMeetingRow(
+      id: m['id'] as String,
+      conceptId: m['concept_id'] as String,
+      metAt: m['met_at'] as String,
+      kind: kind,
+      hlc: m['hlc'] as String,
     );
   }
 

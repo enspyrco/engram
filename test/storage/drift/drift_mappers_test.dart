@@ -1,16 +1,16 @@
 import 'package:drift/native.dart';
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/concept.dart';
+import 'package:engram/src/models/concept_meeting.dart';
 import 'package:engram/src/models/document_metadata.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
-import 'package:engram/src/models/rubric.dart';
 import 'package:engram/src/models/topic.dart';
 import 'package:engram/src/storage/drift/drift_mappers.dart';
 import 'package:engram/src/storage/drift/engram_database.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
 
-import '../../helpers/quiz_item_helpers.dart';
+import '../../helpers/concept_schedule_helpers.dart';
 
 /// Round-trip tests: domain → toCompanion() → DB insert → DB select → toDomain() → verify equality.
 ///
@@ -159,110 +159,111 @@ void main() {
     });
   });
 
-  group('QuizItem mapper', () {
+  group('ConceptSchedule mapper', () {
     test('round-trips full FSRS state', () async {
-      final item = testQuizItem(
-        id: 'q1',
+      final schedule = testSchedule(
         conceptId: 'c1',
-        question: 'What is Docker?',
-        answer: 'A container runtime',
-        interval: 5,
-        nextReview: DateTime.utc(2026, 3, 1),
-        lastReview: DateTime.utc(2026, 2, 24),
         difficulty: 4.2,
         stability: 12.5,
-        fsrsState: 2,
+        fsrsState: FsrsState.relearning,
         lapses: 1,
-        predictedDifficulty: 3.8,
+        lastReview: DateTime.utc(2026, 2, 24),
+        nextReview: DateTime.utc(2026, 3, 1),
         reviewCount: 7,
       );
 
-      await db.into(db.driftQuizItems).insert(item.toCompanion());
-      final row = await db.select(db.driftQuizItems).getSingle();
-      final result = row.toDomain();
+      await db.into(db.conceptSchedules).insert(schedule.toCompanion());
+      final row = await db.select(db.conceptSchedules).getSingle();
 
-      expect(result.id, item.id);
-      expect(result.conceptId, item.conceptId);
-      expect(result.question, item.question);
-      expect(result.answer, item.answer);
-      expect(result.interval, item.interval);
-      expect(result.nextReview, item.nextReview);
-      expect(result.lastReview, item.lastReview);
-      expect(result.difficulty, item.difficulty);
-      expect(result.stability, item.stability);
-      expect(result.fsrsState, item.fsrsState);
-      expect(result.lapses, item.lapses);
-      expect(result.predictedDifficulty, item.predictedDifficulty);
-      expect(result.reviewCount, item.reviewCount);
-    });
-
-    test('round-trips with null FSRS fields', () async {
-      final item = QuizItem(
-        id: 'q2',
-        conceptId: 'c1',
-        question: 'What is a pod?',
-        answer: 'Smallest deployable unit in Kubernetes',
-        interval: 0,
-        nextReview: DateTime.utc(2026, 2, 20),
-        lastReview: null,
-        difficulty: null,
-        stability: null,
-        fsrsState: null,
-        lapses: null,
-        predictedDifficulty: null,
-      );
-
-      await db.into(db.driftQuizItems).insert(item.toCompanion());
-      final row = await db.select(db.driftQuizItems).getSingle();
-      final result = row.toDomain();
-
-      expect(result.lastReview, isNull);
-      expect(result.difficulty, isNull);
-      expect(result.stability, isNull);
-      expect(result.fsrsState, isNull);
-      expect(result.lapses, isNull);
-      expect(result.predictedDifficulty, isNull);
-      expect(result.reviewCount, 0);
+      expect(row.toDomain(), schedule);
     });
 
     test('preserves DateTime precision through ISO 8601', () async {
       final now = DateTime.utc(2026, 2, 24, 15, 30, 45, 123);
-      final item = testQuizItem(
+      final schedule = testSchedule(
         nextReview: now,
         lastReview: now.subtract(const Duration(days: 3)),
       );
 
-      await db.into(db.driftQuizItems).insert(item.toCompanion());
-      final row = await db.select(db.driftQuizItems).getSingle();
-      final result = row.toDomain();
+      await db.into(db.conceptSchedules).insert(schedule.toCompanion());
+      final result =
+          (await db.select(db.conceptSchedules).getSingle()).toDomain();
 
-      expect(result.nextReview, now);
-      expect(result.lastReview, now.subtract(const Duration(days: 3)));
+      expect(result?.nextReview, now);
+      expect(result?.lastReview, now.subtract(const Duration(days: 3)));
     });
 
-    test('round-trips rubric through the Drift column', () async {
-      final item = testQuizItem(
-        rubric: Rubric.parse(['names both terms', 'explains the mechanism'])!,
+    test('stamps hlc and defaults isDeleted to false', () async {
+      await db
+          .into(db.conceptSchedules)
+          .insert(testSchedule().toCompanion(hlc: 'hlc-1'));
+      final row = await db.select(db.conceptSchedules).getSingle();
+
+      expect(row.hlc, 'hlc-1');
+      expect(row.isDeleted, isFalse);
+    });
+
+    test('toDomain is null for a row that is not a valid schedule', () async {
+      await db.into(db.conceptSchedules).insert(testSchedule().toCompanion());
+      await db.customStatement(
+        "UPDATE concept_schedules SET last_review = 'not a date'",
+      );
+      final row = await db.select(db.conceptSchedules).getSingle();
+
+      expect(row.toDomain(), isNull);
+    });
+
+    test('toInsertCompanion keeps hlc and isDeleted', () async {
+      await db
+          .into(db.conceptSchedules)
+          .insert(testSchedule().toCompanion(hlc: 'hlc-1'));
+      await db.customStatement('UPDATE concept_schedules SET is_deleted = 1');
+      final row = await db.select(db.conceptSchedules).getSingle();
+      await db.delete(db.conceptSchedules).go();
+
+      await db.into(db.conceptSchedules).insert(row.toInsertCompanion());
+
+      expect(await db.select(db.conceptSchedules).getSingle(), row);
+    });
+  });
+
+  group('ConceptMeeting mapper', () {
+    test('round-trips all fields', () async {
+      final meeting = testMeeting(
+        'c1',
+        id: 'm1',
+        metAt: DateTime.utc(2026, 2, 24, 15, 30, 45, 123),
+        kind: ConceptMeetingKind.passageRead,
       );
 
-      await db.into(db.driftQuizItems).insert(item.toCompanion());
-      final row = await db.select(db.driftQuizItems).getSingle();
-      final result = row.toDomain();
+      await db.into(db.conceptMeetings).insert(meeting.toCompanion());
+      final row = await db.select(db.conceptMeetings).getSingle();
 
-      expect(result.rubric?.criteria, [
-        'names both terms',
-        'explains the mechanism',
-      ]);
+      expect(row.toDomain(), meeting);
     });
 
-    test('null rubric round-trips as null', () async {
-      final item = testQuizItem();
+    test('toDomain is null for a row whose time does not parse', () async {
+      await db.into(db.conceptMeetings).insert(testMeeting('c1').toCompanion());
+      await db.customStatement(
+        "UPDATE concept_meetings SET met_at = 'not a date'",
+      );
+      final row = await db.select(db.conceptMeetings).getSingle();
 
-      await db.into(db.driftQuizItems).insert(item.toCompanion());
-      final row = await db.select(db.driftQuizItems).getSingle();
-      final result = row.toDomain();
+      expect(row.toDomain(), isNull);
+    });
 
-      expect(result.rubric, isNull);
+    test('toInsertCompanion keeps hlc', () async {
+      await db
+          .into(db.conceptMeetings)
+          .insert(testMeeting('c1').toCompanion(hlc: 'hlc-1'));
+      final row = await db.select(db.conceptMeetings).getSingle();
+      await db.delete(db.conceptMeetings).go();
+
+      await db.into(db.conceptMeetings).insert(row.toInsertCompanion());
+
+      final copy = await db.select(db.conceptMeetings).getSingle();
+      expect(copy, row);
+      expect(copy.hlc, 'hlc-1');
     });
   });
 

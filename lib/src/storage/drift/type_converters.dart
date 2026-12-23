@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
+import '../../engine/fsrs_engine.dart';
+import '../../models/concept_meeting.dart';
 import '../../models/relationship.dart';
 import '../../models/source_passage.dart';
 
@@ -63,4 +65,36 @@ class SourcePassageListConverter
   @override
   String toSql(IList<SourcePassage> value) =>
       jsonEncode([for (final p in value) p.toJson()]);
+}
+
+/// Converts a [FsrsState] to/from its FSRS state number as an INTEGER column.
+///
+/// Only valid states are ever written, so an unknown number is corruption.
+class FsrsStateConverter extends TypeConverter<FsrsState, int> {
+  const FsrsStateConverter();
+
+  @override
+  FsrsState fromSql(int fromDb) =>
+      FsrsState.parse(fromDb) ??
+      (throw FormatException('Unknown FSRS state $fromDb'));
+
+  @override
+  int toSql(FsrsState value) => value.value;
+}
+
+/// Converts a [ConceptMeetingKind] to/from its name as a TEXT column.
+///
+/// Rows from peers are filtered to known kinds before they are stored, so an
+/// unknown name is corruption.
+class ConceptMeetingKindConverter
+    extends TypeConverter<ConceptMeetingKind, String> {
+  const ConceptMeetingKindConverter();
+
+  @override
+  ConceptMeetingKind fromSql(String fromDb) =>
+      ConceptMeetingKind.parse(fromDb) ??
+      (throw FormatException('Unknown concept meeting kind $fromDb'));
+
+  @override
+  String toSql(ConceptMeetingKind value) => value.name;
 }

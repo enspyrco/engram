@@ -5,8 +5,8 @@ import '../../models/knowledge_graph.dart';
 import '../graph/force_directed_graph_widget.dart';
 
 /// A compact, non-interactive knowledge graph showing the 1-hop neighborhood
-/// of a concept. Used during quiz answer reveal to provide dual coding —
-/// visual spatial encoding alongside verbal question/answer.
+/// of a concept, giving dual coding — visual spatial encoding alongside
+/// verbal explanation.
 class NeighborhoodGraph extends StatelessWidget {
   const NeighborhoodGraph({
     required this.conceptId,

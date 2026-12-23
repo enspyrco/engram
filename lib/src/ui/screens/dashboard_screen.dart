@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/concept.dart';
 import '../../models/dashboard_stats.dart';
 import '../../models/knowledge_gap.dart';
 import '../../models/knowledge_graph.dart';
@@ -8,17 +9,16 @@ import '../../models/narration_session.dart';
 import '../../models/network_health.dart';
 import '../../models/stale_document.dart';
 import '../../models/sync_status.dart';
-import '../../engine/difficulty_evaluation.dart';
 import '../../providers/catastrophe_provider.dart';
 import '../../providers/collection_filter_provider.dart';
 import '../../providers/dashboard_stats_provider.dart';
-import '../../providers/difficulty_evaluation_provider.dart';
 import '../../providers/filtered_graph_provider.dart';
 import '../../providers/gap_analysis_provider.dart';
 import '../../providers/active_concepts_provider.dart';
 import '../../providers/glow_node_provider.dart';
 import '../../providers/narration_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/split_concept_provider.dart';
 import '../../services/narration_service.dart';
 import '../widgets/narration_controls.dart';
 import '../../providers/graph_structure_provider.dart';
@@ -32,6 +32,7 @@ import '../widgets/document_diff_sheet.dart';
 import '../widgets/mastery_bar.dart';
 import '../widgets/network_health_indicator.dart';
 import '../widgets/repair_mission_card.dart';
+import '../widgets/split_concept_sheet.dart';
 import '../widgets/stat_card.dart';
 import 'recommendations_screen.dart';
 
@@ -288,6 +289,8 @@ class _DashboardContent extends ConsumerWidget {
                             ref.read(glowNodeIdsProvider.notifier).state =
                                 const {};
                           },
+                          onSplitConcept:
+                              (concept) => _splitConcept(context, ref, concept),
                         ),
                   )
                   : const Center(child: Text('No concepts to display')),
@@ -322,6 +325,23 @@ class _DashboardContent extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Asks Claude to split [concept] and shows the suggestion for review.
+void _splitConcept(BuildContext context, WidgetRef ref, Concept concept) {
+  ref
+      .read(splitConceptProvider.notifier)
+      .requestSplit(
+        conceptId: concept.id,
+        conceptName: concept.name,
+        conceptDescription: concept.description,
+        sourceDocumentId: concept.sourceDocumentId,
+      );
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => const SplitConceptSheet(),
+  );
 }
 
 /// Horizontal scroll of collection filter chips.
@@ -378,7 +398,7 @@ class _CollectionChipBar extends ConsumerWidget {
 /// hidden behind an easily-missed `info_outline` button.
 ///
 /// Expanded: the full detail cards (stats, mastery, health, repair missions,
-/// prediction accuracy, curiosity engine, graph status) inline, scrolling
+/// curiosity engine, graph status) inline, scrolling
 /// within a height-capped region so the graph stays visible behind it.
 ///
 /// The collapsed summary uses filtered stats (matching the selected
@@ -609,7 +629,6 @@ class _InsightsDetail extends ConsumerWidget {
     final stats = ref.watch(dashboardStatsProvider);
     final health = ref.watch(networkHealthProvider);
     final catastrophe = ref.watch(catastropheProvider);
-    final evaluation = ref.watch(difficultyEvaluationProvider);
     final gaps = ref.watch(gapAnalysisProvider);
     final recState = ref.watch(recommendationProvider);
     final maxHeight = MediaQuery.of(context).size.height * 0.55;
@@ -641,11 +660,6 @@ class _InsightsDetail extends ConsumerWidget {
                 value: '${stats.relationshipCount}',
                 icon: Icons.share,
               ),
-              StatCard(
-                label: 'Quiz Items',
-                value: '${stats.quizItemCount}',
-                icon: Icons.quiz,
-              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -661,10 +675,6 @@ class _InsightsDetail extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 8),
               child: RepairMissionCard(mission: mission),
             ),
-          if (evaluation.evaluatedCount > 0) ...[
-            const SizedBox(height: 16),
-            _PredictionAccuracyCard(evaluation: evaluation),
-          ],
           // Curiosity Engine is the centerpiece feature — always render it
           // (even with zero gaps) so it is never invisible.
           const SizedBox(height: 16),
@@ -672,52 +682,6 @@ class _InsightsDetail extends ConsumerWidget {
           const SizedBox(height: 16),
           _GraphStatusCard(stats: stats),
         ],
-      ),
-    );
-  }
-}
-
-/// Card showing how well Claude's difficulty predictions match FSRS actuals.
-class _PredictionAccuracyCard extends StatelessWidget {
-  const _PredictionAccuracyCard({required this.evaluation});
-
-  final DifficultyEvaluationResult evaluation;
-
-  @override
-  Widget build(BuildContext context) {
-    final mae = evaluation.meanAbsoluteError;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Prediction Accuracy',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            _row('Cards evaluated', '${evaluation.evaluatedCount}'),
-            if (mae != null)
-              _row('Mean absolute error', mae.toStringAsFixed(1)),
-            for (final entry in evaluation.bandAccuracy.entries)
-              _row(
-                '${entry.key.label} band',
-                '${entry.value.correct}/${entry.value.predicted} correct',
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _row(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [Text(label), Text(value)],
       ),
     );
   }

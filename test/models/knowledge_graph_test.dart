@@ -1,12 +1,15 @@
 import 'dart:convert';
 
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/concept.dart';
+import 'package:engram/src/models/concept_meeting.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/models/topic.dart';
 import 'package:test/test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   group('Concept', () {
@@ -88,215 +91,6 @@ void main() {
     });
   });
 
-  group('QuizItem', () {
-    test('newCard sets defaults', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-      );
-
-      expect(item.interval, 0);
-      expect(item.lastReview, isNull);
-    });
-
-    test('fromJson/toJson round-trips', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-      );
-
-      final json = item.toJson();
-      final restored = QuizItem.fromJson(json);
-
-      expect(restored.id, item.id);
-      expect(restored.conceptId, item.conceptId);
-      expect(restored.question, item.question);
-      expect(restored.answer, item.answer);
-      expect(restored.interval, item.interval);
-      expect(restored.nextReview, item.nextReview);
-    });
-
-    test(
-      'newCard without predictedDifficulty creates FSRS card with D=5.0',
-      () {
-        final item = QuizItem.newCard(
-          id: 'q1',
-          conceptId: 'c1',
-          question: 'What is X?',
-          answer: 'X is Y.',
-        );
-
-        expect(item.isFsrs, isTrue);
-        expect(item.difficulty, 5.0);
-        expect(item.stability, isNotNull);
-        expect(item.stability, greaterThan(0));
-        expect(item.fsrsState, 1);
-        expect(item.lapses, 0);
-      },
-    );
-
-    test('newCard with predictedDifficulty bootstraps full FSRS state', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-        predictedDifficulty: 6.0,
-      );
-
-      expect(item.difficulty, closeTo(6.0, 0.01));
-      expect(item.stability, isNotNull);
-      expect(item.stability, greaterThan(0));
-      expect(item.fsrsState, 1); // learning
-      expect(item.lapses, 0);
-      expect(item.isFsrs, isTrue);
-    });
-
-    test('fromJson/toJson round-trips with FSRS fields', () {
-      final item = QuizItem(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-        interval: 6,
-        nextReview: DateTime.utc(2025, 1, 10),
-        lastReview: DateTime.utc(2025, 1, 4),
-        difficulty: 5.5,
-        stability: 12.3,
-        fsrsState: 2,
-        lapses: 1,
-      );
-
-      final json = item.toJson();
-      final restored = QuizItem.fromJson(json);
-
-      expect(restored.difficulty, 5.5);
-      expect(restored.stability, 12.3);
-      expect(restored.fsrsState, 2);
-      expect(restored.lapses, 1);
-    });
-
-    test('fromJson auto-migrates missing FSRS fields', () {
-      final json = {
-        'id': 'q1',
-        'conceptId': 'c1',
-        'question': 'What is X?',
-        'answer': 'X is Y.',
-        'easeFactor': 2.5,
-        'interval': 0,
-        'repetitions': 0,
-        'nextReview': '2025-01-01T00:00:00.000Z',
-        'lastReview': null,
-      };
-
-      final item = QuizItem.fromJson(json);
-
-      // Auto-migrated to FSRS
-      expect(item.isFsrs, isTrue);
-      expect(item.difficulty, 5.0);
-      expect(item.stability, isNotNull);
-      expect(item.fsrsState, isNotNull);
-      expect(item.lapses, isNotNull);
-    });
-
-    test('toJson includes FSRS fields (always present after Phase 3)', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-      );
-
-      final json = item.toJson();
-
-      expect(json.containsKey('difficulty'), isTrue);
-      expect(json.containsKey('stability'), isTrue);
-      expect(json.containsKey('fsrsState'), isTrue);
-      expect(json.containsKey('lapses'), isTrue);
-    });
-
-    test('toJson includes non-null FSRS fields', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-        predictedDifficulty: 6.0,
-      );
-
-      final json = item.toJson();
-
-      expect(json['difficulty'], closeTo(6.0, 0.01));
-      // Now bootstraps full FSRS state
-      expect(json.containsKey('stability'), isTrue);
-      expect(json.containsKey('fsrsState'), isTrue);
-      expect(json.containsKey('lapses'), isTrue);
-    });
-
-    test('withFsrsReview updates FSRS fields', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-        predictedDifficulty: 5.0,
-      );
-
-      final updated = item.withFsrsReview(
-        difficulty: 4.8,
-        stability: 10.5,
-        fsrsState: 2,
-        lapses: 0,
-        interval: 10,
-        nextReview: DateTime.utc(2025, 1, 11),
-      );
-
-      // FSRS fields updated
-      expect(updated.difficulty, 4.8);
-      expect(updated.stability, 10.5);
-      expect(updated.fsrsState, 2);
-      expect(updated.lapses, 0);
-      expect(updated.interval, 10);
-      expect(updated.nextReview, DateTime.utc(2025, 1, 11));
-      expect(updated.lastReview, isNotNull);
-
-      // Original unchanged
-      expect(item.difficulty, 5.0);
-      expect(item.interval, 0);
-    });
-
-    test('withFsrsReview updates FSRS state and sets lastReview', () {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What is X?',
-        answer: 'X is Y.',
-      );
-
-      final updated = item.withFsrsReview(
-        difficulty: 4.5,
-        stability: 10.0,
-        fsrsState: 2,
-        lapses: 0,
-        interval: 10,
-        nextReview: DateTime.utc(2025, 1, 11),
-      );
-
-      expect(updated.difficulty, 4.5);
-      expect(updated.stability, 10.0);
-      expect(updated.fsrsState, 2);
-      expect(updated.interval, 10);
-      expect(updated.nextReview, DateTime.utc(2025, 1, 11));
-      expect(updated.lastReview, isNotNull);
-      // Original unchanged
-      expect(item.difficulty, 5.0);
-    });
-  });
-
   group('DocumentMetadata', () {
     test('fromJson/toJson round-trips', () {
       final meta = DocumentMetadata(
@@ -317,6 +111,13 @@ void main() {
   });
 
   group('KnowledgeGraph', () {
+    Concept concept(String id, {String sourceDocumentId = 'doc-1'}) => Concept(
+      id: id,
+      name: id.toUpperCase(),
+      description: 'Desc',
+      sourceDocumentId: sourceDocumentId,
+    );
+
     test('withDocumentCollectionInfo keeps the ingested text', () {
       final graph = KnowledgeGraph(
         documentMetadata: [
@@ -350,20 +151,21 @@ void main() {
 
       expect(json['concepts'], isEmpty);
       expect(json['relationships'], isEmpty);
-      expect(json['quizItems'], isEmpty);
+      expect(json['conceptSchedules'], isEmpty);
+      expect(json['conceptMeetings'], isEmpty);
       expect(json['documentMetadata'], isEmpty);
     });
 
     test('full round-trip through JSON string', () {
+      final schedule = masteredSchedule(conceptId: 'c1');
+      final meeting = testMeeting(
+        'c1',
+        id: 'm1',
+        metAt: DateTime.utc(2026, 2, 18, 9),
+        kind: ConceptMeetingKind.passageRead,
+      );
       final graph = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'Concept 1',
-            description: 'Desc 1',
-            sourceDocumentId: 'doc-1',
-          ),
-        ],
+        concepts: [concept('c1')],
         relationships: [
           const Relationship(
             id: 'r1',
@@ -372,14 +174,8 @@ void main() {
             label: 'self-referential',
           ),
         ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
+        conceptSchedules: [schedule],
+        conceptMeetings: [meeting],
         documentMetadata: [
           DocumentMetadata(
             documentId: 'doc-1',
@@ -397,7 +193,10 @@ void main() {
 
       expect(restored.concepts.length, 1);
       expect(restored.relationships.length, 1);
-      expect(restored.quizItems.length, 1);
+      expect(restored.conceptSchedules.toList(), [schedule]);
+      expect(restored.conceptMeetings.toList(), [meeting]);
+      expect(restored.scheduleOf('c1'), schedule);
+      expect(restored.metConceptIds, {'c1'});
       expect(restored.documentMetadata.length, 1);
       expect(restored.concepts.first.id, 'c1');
     });
@@ -406,23 +205,8 @@ void main() {
       final graph = KnowledgeGraph();
 
       final result = ExtractionResult(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C1',
-            description: 'Desc',
-            sourceDocumentId: '',
-          ),
-        ],
+        concepts: [concept('c1', sourceDocumentId: '')],
         relationships: const [],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
       );
 
       final updated = graph.withNewExtraction(
@@ -434,28 +218,12 @@ void main() {
 
       expect(updated.concepts.length, 1);
       expect(updated.concepts.first.sourceDocumentId, 'doc-1');
-      expect(updated.quizItems.length, 1);
       expect(updated.documentMetadata.length, 1);
     });
 
     test('withNewExtraction replaces data from same document', () {
       final initial = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'Old',
-            description: 'Old desc',
-            sourceDocumentId: 'doc-1',
-          ),
-        ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Old Q?',
-            answer: 'Old A.',
-          ),
-        ],
+        concepts: [concept('c1')],
         documentMetadata: [
           DocumentMetadata(
             documentId: 'doc-1',
@@ -467,23 +235,8 @@ void main() {
       );
 
       final result = ExtractionResult(
-        concepts: [
-          Concept(
-            id: 'c2',
-            name: 'New',
-            description: 'New desc',
-            sourceDocumentId: '',
-          ),
-        ],
+        concepts: [concept('c2', sourceDocumentId: '')],
         relationships: const [],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q2',
-            conceptId: 'c2',
-            question: 'New Q?',
-            answer: 'New A.',
-          ),
-        ],
       );
 
       final updated = initial.withNewExtraction(
@@ -495,49 +248,19 @@ void main() {
 
       expect(updated.concepts.length, 1);
       expect(updated.concepts.first.id, 'c2');
-      expect(updated.quizItems.length, 1);
-      expect(updated.quizItems.first.id, 'q2');
       expect(updated.documentMetadata.length, 1);
     });
 
     test('withNewExtraction preserves data from other documents', () {
       final initial = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'From Doc 1',
-            description: 'Desc',
-            sourceDocumentId: 'doc-1',
-          ),
-        ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q1?',
-            answer: 'A1.',
-          ),
-        ],
+        concepts: [concept('c1')],
+        conceptSchedules: [testSchedule(conceptId: 'c1')],
+        conceptMeetings: [testMeeting('c1')],
       );
 
       final result = ExtractionResult(
-        concepts: [
-          Concept(
-            id: 'c2',
-            name: 'From Doc 2',
-            description: 'Desc',
-            sourceDocumentId: '',
-          ),
-        ],
+        concepts: [concept('c2', sourceDocumentId: '')],
         relationships: const [],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q2',
-            conceptId: 'c2',
-            question: 'Q2?',
-            answer: 'A2.',
-          ),
-        ],
       );
 
       final updated = initial.withNewExtraction(
@@ -548,30 +271,16 @@ void main() {
       );
 
       expect(updated.concepts.length, 2);
-      expect(updated.quizItems.length, 2);
+      expect(updated.scheduleOf('c1'), isNotNull);
+      expect(updated.metConceptIds, {'c1'});
     });
 
     test('withNewExtraction stores collection info on metadata', () {
       final graph = KnowledgeGraph();
 
       final result = ExtractionResult(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C1',
-            description: 'Desc',
-            sourceDocumentId: '',
-          ),
-        ],
+        concepts: [concept('c1', sourceDocumentId: '')],
         relationships: const [],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
       );
 
       final updated = graph.withNewExtraction(
@@ -589,14 +298,7 @@ void main() {
 
     test('withNewExtraction preserves collection info on re-ingestion', () {
       final initial = KnowledgeGraph(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'Old',
-            description: 'Old desc',
-            sourceDocumentId: 'doc-1',
-          ),
-        ],
+        concepts: [concept('c1')],
         documentMetadata: [
           DocumentMetadata(
             documentId: 'doc-1',
@@ -610,16 +312,8 @@ void main() {
       );
 
       final result = ExtractionResult(
-        concepts: [
-          Concept(
-            id: 'c2',
-            name: 'New',
-            description: 'New desc',
-            sourceDocumentId: '',
-          ),
-        ],
+        concepts: [concept('c2', sourceDocumentId: '')],
         relationships: const [],
-        quizItems: [],
       );
 
       // Re-ingest without supplying collection info (e.g. sync)
@@ -635,38 +329,83 @@ void main() {
       expect(updated.documentMetadata.first.collectionName, 'Engineering');
     });
 
-    test('withUpdatedQuizItem replaces the right item', () {
-      final graph = KnowledgeGraph(
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q1?',
-            answer: 'A1.',
-          ),
-          QuizItem.newCard(
-            id: 'q2',
-            conceptId: 'c2',
-            question: 'Q2?',
-            answer: 'A2.',
-          ),
-        ],
-      );
+    group('withConceptSchedule', () {
+      test('adds a schedule for a concept that had none', () {
+        final graph = KnowledgeGraph(concepts: [concept('c1')]);
+        final schedule = testSchedule(conceptId: 'c1');
 
-      final updated = graph.quizItems.first.withFsrsReview(
-        difficulty: 4.5,
-        stability: 10.0,
-        fsrsState: 2,
-        lapses: 0,
-        interval: 10,
-        nextReview: DateTime.utc(2025, 1, 11),
-      );
+        final updated = graph.withConceptSchedule(schedule);
 
-      final newGraph = graph.withUpdatedQuizItem(updated);
+        expect(graph.scheduleOf('c1'), isNull);
+        expect(updated.conceptSchedules.toList(), [schedule]);
+        expect(updated.scheduleOf('c1'), schedule);
+      });
 
-      expect(newGraph.quizItems.length, 2);
-      expect(newGraph.quizItems.first.fsrsState, 2);
-      expect(newGraph.quizItems.last.fsrsState, 1);
+      test("replaces the same concept's schedule and leaves others", () {
+        final other = testSchedule(conceptId: 'c2');
+        final graph = KnowledgeGraph(
+          conceptSchedules: [testSchedule(conceptId: 'c1'), other],
+        );
+        final reviewed = masteredSchedule(conceptId: 'c1');
+
+        final updated = graph.withConceptSchedule(reviewed);
+
+        expect(updated.conceptSchedules, hasLength(2));
+        expect(updated.scheduleOf('c1'), reviewed);
+        expect(updated.scheduleOf('c2'), other);
+        expect(graph.scheduleOf('c1')!.fsrsState, FsrsState.learning);
+      });
+
+      test('keeps topics and meetings', () {
+        final topic = Topic(
+          id: 'topic-1',
+          name: 'Persisted',
+          createdAt: DateTime.utc(2026, 2, 18),
+        );
+        final graph = KnowledgeGraph(
+          topics: [topic],
+          conceptMeetings: [testMeeting('c1')],
+        );
+
+        final updated = graph.withConceptSchedule(testSchedule());
+
+        expect(updated.topics, hasLength(1));
+        expect(updated.topics.first.id, 'topic-1');
+        expect(updated.metConceptIds, {'c1'});
+      });
+    });
+
+    group('withConceptMeetings', () {
+      test('a new graph has met no concept', () {
+        expect(
+          KnowledgeGraph(concepts: [concept('c1')]).metConceptIds,
+          isEmpty,
+        );
+      });
+
+      test('adds meetings and reports their concepts as met', () {
+        final graph = KnowledgeGraph(
+          concepts: [concept('c1'), concept('c2'), concept('c3')],
+        );
+
+        final updated = graph.withConceptMeetings(testMeetings(['c1', 'c2']));
+
+        expect(updated.conceptMeetings, hasLength(2));
+        expect(updated.metConceptIds, {'c1', 'c2'});
+        expect(graph.conceptMeetings, isEmpty);
+      });
+
+      test('keeps earlier meetings, and meeting twice counts once', () {
+        final graph = KnowledgeGraph(conceptMeetings: [testMeeting('c1')]);
+
+        final updated = graph.withConceptMeetings([
+          testMeeting('c1', id: 'm2', kind: ConceptMeetingKind.openingAnswered),
+          testMeeting('c2'),
+        ]);
+
+        expect(updated.conceptMeetings, hasLength(3));
+        expect(updated.metConceptIds, {'c1', 'c2'});
+      });
     });
 
     test('withTopic adds a new topic', () {
@@ -738,16 +477,8 @@ void main() {
       final graph = KnowledgeGraph(topics: [topic]);
 
       final result = ExtractionResult(
-        concepts: [
-          Concept(
-            id: 'c1',
-            name: 'C1',
-            description: 'Desc',
-            sourceDocumentId: '',
-          ),
-        ],
+        concepts: [concept('c1', sourceDocumentId: '')],
         relationships: const [],
-        quizItems: [],
       );
 
       final updated = graph.withNewExtraction(
@@ -759,39 +490,6 @@ void main() {
 
       expect(updated.topics, hasLength(1));
       expect(updated.topics.first.id, 'topic-1');
-    });
-
-    test('topics survive withUpdatedQuizItem', () {
-      final topic = Topic(
-        id: 'topic-1',
-        name: 'Persisted',
-        createdAt: DateTime.utc(2026, 2, 18),
-      );
-      final graph = KnowledgeGraph(
-        topics: [topic],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'Q?',
-            answer: 'A.',
-          ),
-        ],
-      );
-
-      final updated = graph.quizItems.first.withFsrsReview(
-        difficulty: 4.5,
-        stability: 10.0,
-        fsrsState: 2,
-        lapses: 0,
-        interval: 10,
-        nextReview: DateTime.utc(2025, 1, 11),
-      );
-
-      final newGraph = graph.withUpdatedQuizItem(updated);
-
-      expect(newGraph.topics, hasLength(1));
-      expect(newGraph.topics.first.id, 'topic-1');
     });
 
     test('topics round-trip through JSON', () {
@@ -819,17 +517,18 @@ void main() {
       expect(restored.topics.first.documentIds, hasLength(2));
     });
 
-    test('fromJson handles missing topics field (backward compat)', () {
+    test('fromJson handles missing topics, schedules and meetings', () {
       final json = {
         'concepts': <dynamic>[],
         'relationships': <dynamic>[],
-        'quizItems': <dynamic>[],
         'documentMetadata': <dynamic>[],
       };
 
       final graph = KnowledgeGraph.fromJson(json);
 
       expect(graph.topics, isEmpty);
+      expect(graph.conceptSchedules, isEmpty);
+      expect(graph.conceptMeetings, isEmpty);
     });
   });
 }

@@ -1,16 +1,21 @@
 import 'package:drift/native.dart';
+import 'package:engram/src/engine/fsrs_engine.dart';
 import 'package:engram/src/models/concept.dart';
+import 'package:engram/src/models/concept_meeting.dart';
+import 'package:engram/src/models/concept_schedule.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
-import 'package:engram/src/models/quiz_item.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/models/topic.dart';
+import 'package:engram/src/providers/clock_provider.dart';
 import 'package:engram/src/providers/graph_store_provider.dart';
 import 'package:engram/src/providers/knowledge_graph_provider.dart';
 import 'package:engram/src/storage/drift/drift_graph_repository.dart';
 import 'package:engram/src/storage/drift/engram_database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
+
+import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
   late EngramDatabase db;
@@ -31,7 +36,10 @@ void main() {
     }
 
     final container = ProviderContainer(
-      overrides: [graphRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        graphRepositoryProvider.overrideWithValue(repo),
+        clockProvider.overrideWithValue(() => DateTime.utc(2026, 3, 1)),
+      ],
     );
     addTearDown(container.dispose);
     return container;
@@ -42,7 +50,8 @@ void main() {
       final container = await createContainer();
       final graph = await container.read(knowledgeGraphProvider.future);
       expect(graph.concepts, isEmpty);
-      expect(graph.quizItems, isEmpty);
+      expect(graph.conceptSchedules, isEmpty);
+      expect(graph.conceptMeetings, isEmpty);
     });
 
     test('build loads existing graph from disk', () async {
@@ -62,36 +71,86 @@ void main() {
       expect(loaded.concepts.first.id, 'c1');
     });
 
-    test('updateQuizItem persists changes', () async {
-      final item = QuizItem.newCard(
-        id: 'q1',
-        conceptId: 'c1',
-        question: 'What?',
-        answer: 'That.',
+    test('updateConceptSchedule persists changes', () async {
+      final schedule = testSchedule(conceptId: 'c1');
+      final container = await createContainer(
+        initial: KnowledgeGraph(conceptSchedules: [schedule]),
       );
-      final graph = KnowledgeGraph(quizItems: [item]);
-      final container = await createContainer(initial: graph);
-
       await container.read(knowledgeGraphProvider.future);
 
-      final updated = item.withFsrsReview(
-        difficulty: 4.5,
-        stability: 10.0,
-        fsrsState: 2,
-        lapses: 0,
-        interval: 10,
-        nextReview: DateTime.utc(2025, 1, 11),
+      final updated = schedule.withReview(
+        FsrsRating.good,
+        now: DateTime.utc(2026, 2, 21),
       );
       await container
           .read(knowledgeGraphProvider.notifier)
-          .updateQuizItem(updated);
+          .updateConceptSchedule(updated);
 
       final newGraph = await container.read(knowledgeGraphProvider.future);
-      expect(newGraph.quizItems.first.fsrsState, 2);
+      expect(newGraph.scheduleOf('c1'), updated);
+      expect(newGraph.scheduleOf('c1')?.reviewCount, 2);
 
-      // Verify persisted to database
       final reloaded = await repo.load();
-      expect(reloaded.quizItems.first.fsrsState, 2);
+      expect(reloaded.scheduleOf('c1'), updated);
+    });
+
+    test('updateConceptSchedule adds a first schedule', () async {
+      final container = await createContainer();
+      await container.read(knowledgeGraphProvider.future);
+
+      final first = ConceptSchedule.firstReview(
+        conceptId: 'c1',
+        rating: FsrsRating.good,
+        now: DateTime.utc(2026, 2, 21),
+      );
+      await container
+          .read(knowledgeGraphProvider.notifier)
+          .updateConceptSchedule(first);
+
+      expect(
+        (await container.read(knowledgeGraphProvider.future)).conceptSchedules,
+        [first],
+      );
+      expect((await repo.load()).conceptSchedules, [first]);
+    });
+
+    test('recordConceptMeetings records one meeting per concept', () async {
+      final container = await createContainer();
+      await container.read(knowledgeGraphProvider.future);
+
+      await container
+          .read(knowledgeGraphProvider.notifier)
+          .recordConceptMeetings([
+            'c1',
+            'c2',
+            'c1',
+          ], ConceptMeetingKind.storyTaught);
+
+      final graph = await container.read(knowledgeGraphProvider.future);
+      expect(graph.conceptMeetings, hasLength(2));
+      expect(graph.metConceptIds, {'c1', 'c2'});
+      for (final meeting in graph.conceptMeetings) {
+        expect(meeting.kind, ConceptMeetingKind.storyTaught);
+        expect(meeting.metAt, DateTime.utc(2026, 3, 1));
+      }
+
+      final reloaded = await repo.load();
+      expect(reloaded.conceptMeetings, unorderedEquals(graph.conceptMeetings));
+    });
+
+    test('recordConceptMeetings with no concepts writes nothing', () async {
+      final container = await createContainer();
+      await container.read(knowledgeGraphProvider.future);
+
+      await container
+          .read(knowledgeGraphProvider.notifier)
+          .recordConceptMeetings(const [], ConceptMeetingKind.passageRead);
+
+      expect(
+        (await container.read(knowledgeGraphProvider.future)).conceptMeetings,
+        isEmpty,
+      );
+      expect((await repo.load()).conceptMeetings, isEmpty);
     });
 
     test('auto-migrates collections to topics on first load', () async {
@@ -241,14 +300,6 @@ void main() {
             fromConceptId: 'c1',
             toConceptId: 'c1',
             label: 'related to',
-          ),
-        ],
-        quizItems: [
-          QuizItem.newCard(
-            id: 'q1',
-            conceptId: 'c1',
-            question: 'What is Docker?',
-            answer: 'A container runtime',
           ),
         ],
       );
