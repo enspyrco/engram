@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/opening.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/clock_provider.dart';
 import '../../providers/notification_provider.dart';
@@ -187,6 +188,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 }
               },
             ),
+          const SizedBox(height: 24),
+          Text('Reviews', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            title: const Text('Story grades drive scheduling'),
+            subtitle: const Text(
+              'Apply graded replies to story openings to review schedules. '
+              'Off: replies are recorded only.',
+            ),
+            value: repo.getGradesDriveScheduling(OpeningKind.apply),
+            onChanged: (value) async {
+              await repo.setGradesDriveScheduling(OpeningKind.apply, value);
+              setState(() {});
+            },
+          ),
           const SizedBox(height: 24),
           Text('Outline Sync', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),

@@ -254,4 +254,50 @@ void main() {
       );
     });
   });
+
+  group('dueConceptsMostOverdueFirst', () {
+    final now = DateTime.utc(2026, 12, 23);
+
+    test('scheduled concepts by how long they have been due, then new '
+        'ones', () {
+      final graph = KnowledgeGraph(
+        concepts: [
+          _concept('new'),
+          _concept('recent'),
+          _concept('old'),
+          _concept('future'),
+        ],
+        conceptSchedules: [
+          _scheduleDue('recent', DateTime.utc(2026, 12, 20)),
+          _scheduleDue('old', DateTime.utc(2026, 11, 1)),
+          _scheduleDue('future', DateTime.utc(2027, 1, 1)),
+        ],
+      );
+
+      expect(
+        dueConceptsMostOverdueFirst(
+          graph,
+          conceptIds: ['new', 'recent', 'old', 'future'],
+          now: now,
+        ).map((c) => c.id),
+        ['old', 'recent', 'new'],
+      );
+    });
+
+    test('only the concepts asked about, and only unlocked ones', () {
+      final graph = KnowledgeGraph(
+        concepts: [_concept('a'), _concept('b'), _concept('c')],
+        relationships: [_dep('c', 'a')],
+      );
+
+      expect(
+        dueConceptsMostOverdueFirst(
+          graph,
+          conceptIds: ['a', 'c'],
+          now: now,
+        ).map((c) => c.id),
+        ['a'],
+      );
+    });
+  });
 }

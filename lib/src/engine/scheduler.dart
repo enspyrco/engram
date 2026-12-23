@@ -66,3 +66,30 @@ List<Concept> scheduleDueConcepts(
   }
   return due;
 }
+
+/// The unlocked due concepts among [conceptIds], most overdue first: those
+/// with a schedule by how long ago they fell due, then new concepts,
+/// foundational first.
+///
+/// A story opens with the first of them.
+List<Concept> dueConceptsMostOverdueFirst(
+  KnowledgeGraph graph, {
+  required Iterable<String> conceptIds,
+  required DateTime now,
+}) {
+  final wanted = conceptIds.toSet();
+  final due = [
+    for (final c in scheduleDueConcepts(graph, now: now, maxConcepts: null))
+      if (wanted.contains(c.id)) c,
+  ];
+  final scheduled = [
+    for (final c in due)
+      if (graph.scheduleOf(c.id) case final schedule?)
+        (concept: c, dueAt: schedule.nextReview),
+  ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+  return [
+    for (final s in scheduled) s.concept,
+    for (final c in due)
+      if (graph.scheduleOf(c.id) == null) c,
+  ];
+}

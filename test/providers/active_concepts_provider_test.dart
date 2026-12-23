@@ -5,6 +5,7 @@ import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/providers/active_concepts_provider.dart';
 import 'package:engram/src/providers/graph_structure_provider.dart';
 import 'package:engram/src/providers/narration_provider.dart';
+import 'package:engram/src/services/narration_service.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
@@ -148,9 +149,16 @@ class _FakeNarrationNotifier extends Notifier<NarrationSession>
 
   @override
   Future<void> generateNarration({
-    required List<dynamic> concepts,
-    required List<dynamic> relationships,
+    required List<ConceptSummary> concepts,
+    required List<RelationshipSummary> relationships,
+    List<ConceptSummary> dueConcepts = const [],
   }) async {}
+
+  @override
+  void replyToOpening(String reply) {}
+
+  @override
+  void skipOpening() {}
 
   @override
   void play() {}

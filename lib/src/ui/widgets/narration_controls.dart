@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/narration_session.dart';
+import '../../models/opening.dart';
 import '../../providers/graph_structure_provider.dart';
 import '../../providers/narration_provider.dart';
 
@@ -31,6 +32,10 @@ class NarrationControls extends ConsumerWidget {
         NarrationPhase.playing ||
         NarrationPhase.paused ||
         NarrationPhase.completed => _PlaybackControls(session: session),
+        NarrationPhase.awaitingReply => switch (session.opening) {
+          final StoryOpening opening => _OpeningPrompt(opening: opening),
+          null => _PlaybackControls(session: session),
+        },
         NarrationPhase.error => _ErrorState(message: session.errorMessage),
       },
     );
@@ -166,6 +171,76 @@ class _ActiveConceptsLabel extends ConsumerWidget {
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// The story's opening, with a field for the learner's reply. Replying or
+/// skipping plays the story on.
+class _OpeningPrompt extends ConsumerStatefulWidget {
+  const _OpeningPrompt({required this.opening});
+
+  final StoryOpening opening;
+
+  @override
+  ConsumerState<_OpeningPrompt> createState() => _OpeningPromptState();
+}
+
+class _OpeningPromptState extends ConsumerState<_OpeningPrompt> {
+  final _reply = TextEditingController();
+
+  @override
+  void dispose() {
+    _reply.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notifier = ref.read(narrationProvider.notifier);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          widget.opening.text,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('opening-reply'),
+          controller: _reply,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            hintText: 'Your reply, in your own words',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: notifier.skipOpening,
+              child: const Text('Skip'),
+            ),
+            const SizedBox(width: 8),
+            ListenableBuilder(
+              listenable: _reply,
+              builder:
+                  (context, _) => FilledButton(
+                    onPressed:
+                        _reply.text.trim().isEmpty
+                            ? null
+                            : () => notifier.replyToOpening(_reply.text),
+                    child: const Text('Reply'),
+                  ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

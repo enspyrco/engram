@@ -121,6 +121,31 @@ final class Span {
 
   int get length => end - start;
 
+  /// The cited tokens, as the grader copied them.
+  List<String> get tokens => [
+    for (final t in AnswerText.of(text).tokens) t.text,
+  ];
+
+  /// The citation as the grader gave it: a token position and the tokens.
+  Map<String, Object?> toJson() => {'start': start, 'tokens': tokens};
+
+  /// Reads a citation written by [toJson] against [answer]; null unless it
+  /// resolves to a span of [answer].
+  static Span? fromJson(Object? raw, AnswerText answer) {
+    if (raw case {
+      'start': final int start,
+      'tokens': final List<Object?> rawTokens,
+    }) {
+      final tokens = [
+        for (final t in rawTokens)
+          if (t case final String token) token,
+      ];
+      if (tokens.length != rawTokens.length) return null;
+      return Span.of(answer, start, tokens);
+    }
+    return null;
+  }
+
   @override
   bool operator ==(Object other) =>
       other is Span &&
@@ -156,6 +181,39 @@ final class CriterionJudgement {
 
   /// Null exactly when [verdict] is [CriterionVerdict.missed].
   final Span? evidence;
+
+  Map<String, Object?> toJson() => {
+    'criterion': criterion,
+    'verdict': verdict.name,
+    'evidence': evidence?.toJson(),
+  };
+
+  /// Reads a judgement written by [toJson], resolving its evidence against
+  /// [answer]; null when it does not hold one.
+  static CriterionJudgement? fromJson(Object? raw, AnswerText answer) {
+    if (raw case {
+      'criterion': final String criterion,
+      'verdict': final Object? rawVerdict,
+      'evidence': final Object? evidence,
+    }) {
+      return switch ((
+        CriterionVerdict.parse(rawVerdict),
+        Span.fromJson(evidence, answer),
+      )) {
+        (CriterionVerdict.missed, _) =>
+          evidence == null ? CriterionJudgement.missed(criterion) : null,
+        (CriterionVerdict.met, final Span span) => CriterionJudgement.met(
+          criterion,
+          span,
+        ),
+        (CriterionVerdict.partial, final Span span) =>
+          CriterionJudgement.partial(criterion, span),
+        (CriterionVerdict.met || CriterionVerdict.partial, null) => null,
+        (null, _) => null,
+      };
+    }
+    return null;
+  }
 }
 
 /// A wrong claim the answer makes, with the learner's words that make it.
@@ -166,6 +224,26 @@ final class Misconception {
   /// The grader's description of what is wrong.
   final String claim;
   final Span evidence;
+
+  Map<String, Object?> toJson() => {
+    'claim': claim,
+    'evidence': evidence.toJson(),
+  };
+
+  /// Reads a misconception written by [toJson] against [answer]; null when
+  /// it does not hold one.
+  static Misconception? fromJson(Object? raw, AnswerText answer) {
+    if (raw case {
+      'claim': final String claim,
+      'evidence': final Object? evidence,
+    }) {
+      return switch (Span.fromJson(evidence, answer)) {
+        final Span span => Misconception(claim, span),
+        null => null,
+      };
+    }
+    return null;
+  }
 }
 
 /// How criterion judgements become an FSRS rating. The grader never picks
@@ -176,6 +254,14 @@ enum RatingPolicy {
   /// none is missed and at least one is partial; otherwise
   /// [FsrsRating.again]. Any misconception is [FsrsRating.again].
   nothingMissed;
+
+  /// The policy named [name], or null for a name this version doesn't know.
+  static RatingPolicy? parse(Object? name) {
+    for (final policy in values) {
+      if (policy.name == name) return policy;
+    }
+    return null;
+  }
 
   FsrsRating rate(
     Iterable<CriterionVerdict> verdicts, {
@@ -234,6 +320,13 @@ final class PromptDigest {
   factory PromptDigest.of(List<int> promptBytes) =>
       PromptDigest._(sha256.convert(promptBytes).toString().substring(0, 12));
 
+  static final _shape = RegExp(r'^[0-9a-f]{12}$');
+
+  /// Reads a digest written as its [hex]; null unless it is 12 lowercase
+  /// hex digits.
+  static PromptDigest? parse(String raw) =>
+      _shape.hasMatch(raw) ? PromptDigest._(raw) : null;
+
   final String hex;
 
   @override
@@ -252,6 +345,39 @@ final class PromptDigest {
 typedef GraderVersion =
     ({PromptDigest prompt, GraderModel model, RatingPolicy policy});
 
+/// The JSON shape of a [GraderVersion].
+extension GraderVersionJson on GraderVersion {
+  Map<String, Object?> toJson() => {
+    'prompt': prompt.hex,
+    'model': model.id,
+    'policy': policy.name,
+  };
+}
+
+/// Reads a grader version written by [GraderVersionJson.toJson]; null when
+/// any part of it is unknown or malformed.
+GraderVersion? parseGraderVersion(Object? raw) {
+  if (raw case {
+    'prompt': final String rawPrompt,
+    'model': final String rawModel,
+    'policy': final String rawPolicy,
+  }) {
+    if ((
+          PromptDigest.parse(rawPrompt),
+          GraderModel.parse(rawModel),
+          RatingPolicy.parse(rawPolicy),
+        )
+        case (
+          final PromptDigest prompt,
+          final GraderModel model,
+          final RatingPolicy policy,
+        )) {
+      return (prompt: prompt, model: model, policy: policy);
+    }
+  }
+  return null;
+}
+
 /// What the blind assessor decided about one answer, and why.
 @immutable
 final class AssessmentReceipt {
@@ -260,10 +386,57 @@ final class AssessmentReceipt {
     required this.misconceptions,
     required this.feedback,
     required this.graderVersion,
+    this.parroted = const ISetConst({}),
   });
 
-  /// One judgement per rubric criterion, in rubric order.
+  /// Reads a receipt written by [toJson] for the reply [answer]; null when
+  /// it does not hold one, or a citation does not resolve against [answer].
+  static AssessmentReceipt? fromJson(Object? raw, AnswerText answer) {
+    if (raw case {
+      'judgements': final List<Object?> rawJudgements,
+      'misconceptions': final List<Object?> rawMisconceptions,
+      'feedback': final String feedback,
+      'graderVersion': final Object? rawVersion,
+      'parroted': final List<Object?> rawParroted,
+    }) {
+      final version = parseGraderVersion(rawVersion);
+      final judgements = [
+        for (final j in rawJudgements) CriterionJudgement.fromJson(j, answer),
+      ];
+      final misconceptions = [
+        for (final m in rawMisconceptions) Misconception.fromJson(m, answer),
+      ];
+      final parroted = [
+        for (final p in rawParroted)
+          if (p case final int index
+              when index >= 0 && index < rawJudgements.length)
+            index,
+      ];
+      if (version == null ||
+          judgements.contains(null) ||
+          misconceptions.contains(null) ||
+          parroted.length != rawParroted.length) {
+        return null;
+      }
+      return AssessmentReceipt(
+        judgements: judgements.nonNulls.toIList(),
+        misconceptions: misconceptions.nonNulls.toIList(),
+        feedback: feedback,
+        graderVersion: version,
+        parroted: parroted.toISet(),
+      );
+    }
+    return null;
+  }
+
+  /// One judgement per rubric criterion, in rubric order, as the grader
+  /// gave it.
   final IList<CriterionJudgement> judgements;
+
+  /// Indexes of the criteria the parroting check overturned: the grader
+  /// credited them, but only with words the learner could already see.
+  /// They count as missed.
+  final ISet<int> parroted;
 
   /// Wrong claims the answer makes, each cited from it.
   final IList<Misconception> misconceptions;
@@ -273,10 +446,33 @@ final class AssessmentReceipt {
 
   final GraderVersion graderVersion;
 
+  /// Each criterion's verdict once the parroting check has applied.
+  List<CriterionVerdict> get verdicts => [
+    for (final (i, j) in judgements.indexed)
+      parroted.contains(i) ? CriterionVerdict.missed : j.verdict,
+  ];
+
   FsrsRating get rating => graderVersion.policy.rate(
-    judgements.map((j) => j.verdict),
+    verdicts,
     misconceived: misconceptions.isNotEmpty,
   );
+
+  /// This receipt with the criteria at [indexes] overturned as parroted.
+  AssessmentReceipt withParroted(Iterable<int> indexes) => AssessmentReceipt(
+    judgements: judgements,
+    misconceptions: misconceptions,
+    feedback: feedback,
+    graderVersion: graderVersion,
+    parroted: indexes.toISet(),
+  );
+
+  Map<String, Object?> toJson() => {
+    'judgements': [for (final j in judgements) j.toJson()],
+    'misconceptions': [for (final m in misconceptions) m.toJson()],
+    'feedback': feedback,
+    'graderVersion': graderVersion.toJson(),
+    'parroted': parroted.toList()..sort(),
+  };
 }
 
 /// Why the assessor produced no receipt. The caller writes
@@ -292,11 +488,76 @@ enum GradingFailure {
   unresolvedCitation,
 
   /// The request to the grader failed.
-  requestFailed,
+  requestFailed;
+
+  /// The failure named [name], or null for a name this version doesn't know.
+  static GradingFailure? parse(Object? name) {
+    for (final failure in values) {
+      if (failure.name == name) return failure;
+    }
+    return null;
+  }
+}
+
+/// Which of the three outcomes an [AssessmentOutcome] is, as stored.
+enum AssessmentOutcomeKind {
+  graded,
+  unanswered,
+  gradingFailed;
+
+  /// The kind named [name], or null for a name this version doesn't know.
+  static AssessmentOutcomeKind? parse(Object? name) {
+    for (final kind in values) {
+      if (kind.name == name) return kind;
+    }
+    return null;
+  }
 }
 
 sealed class AssessmentOutcome {
   const AssessmentOutcome();
+
+  /// Reads an outcome stored as its [kind] and [detailJson] for the reply
+  /// [answer]; null when the two do not hold one.
+  static AssessmentOutcome? parse(
+    AssessmentOutcomeKind kind,
+    Object? detailJson,
+    AnswerText answer,
+  ) {
+    switch (kind) {
+      case AssessmentOutcomeKind.graded:
+        final receipt = AssessmentReceipt.fromJson(detailJson, answer);
+        return receipt == null ? null : Graded(receipt);
+      case AssessmentOutcomeKind.unanswered:
+        return detailJson == null ? const Unanswered() : null;
+      case AssessmentOutcomeKind.gradingFailed:
+        if (detailJson case {
+          'failure': final Object? rawFailure,
+          'detail': final String text,
+        }) {
+          final failure = GradingFailure.parse(rawFailure);
+          return failure == null ? null : GradingFailed(failure, text);
+        }
+        return null;
+    }
+  }
+
+  AssessmentOutcomeKind get kind => switch (this) {
+    Graded() => AssessmentOutcomeKind.graded,
+    Unanswered() => AssessmentOutcomeKind.unanswered,
+    GradingFailed() => AssessmentOutcomeKind.gradingFailed,
+  };
+
+  /// What this outcome holds beyond its [kind], as JSON: the receipt, the
+  /// failure, or null when unanswered.
+  Object? get detailJson => switch (this) {
+    Graded(:final receipt) => receipt.toJson(),
+    Unanswered() => null,
+    GradingFailed(:final failure, :final detail) => {
+      'failure': failure.name,
+      'detail': detail,
+    },
+  };
 
   /// The rating to write to the schedule. Only a successful grading can
   /// lengthen the interval; there is no self-rating fallback.
@@ -321,8 +582,8 @@ final class Unanswered extends AssessmentOutcome {
 }
 
 /// The grader could not grade the answer. Again never lengthens the
-/// interval, and it takes the card out of the due queue, so a card the
-/// grader cannot grade is not stuck there.
+/// interval, and it takes the concept out of the due queue, so a concept
+/// the grader cannot grade is not stuck there.
 final class GradingFailed extends AssessmentOutcome {
   const GradingFailed(this.failure, this.detail);
   final GradingFailure failure;

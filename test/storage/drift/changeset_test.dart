@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:engram/src/crdt/graph_changeset.dart';
 import 'package:engram/src/crdt/hlc_manager.dart';
 import 'package:engram/src/engine/fsrs_engine.dart';
+import 'package:engram/src/models/assessment.dart';
 import 'package:engram/src/models/concept.dart';
 import 'package:engram/src/models/document_metadata.dart';
 import 'package:engram/src/models/knowledge_graph.dart';
@@ -17,6 +19,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/concept_schedule_helpers.dart';
+import '../../helpers/evidence_event_helpers.dart';
 
 void main() {
   // -------------------------------------------------------------------------
@@ -824,6 +827,99 @@ void main() {
 
       expect(changeset.conceptSchedules.map((s) => s.conceptId), ['known']);
       expect(changeset.conceptMeetings.map((m) => m.id), ['known']);
+    });
+
+    test('evidence events travel under evidence_events with SQL column '
+        'names', () async {
+      final event = testEvidenceEvent();
+      await repoA.addEvidenceEvent(event);
+      final json = (await repoA.getChangeset(modifiedAfter: '')).toJson();
+
+      final row = json['evidence_events']!.single;
+      expect(row.keys, {
+        'id',
+        'walk_id',
+        'position',
+        'opening_kind',
+        'opening_text',
+        'rubric',
+        'concept_id',
+        'reply_text',
+        'outcome_kind',
+        'outcome_detail',
+        'grader_version',
+        'counts_as',
+        'visible_text_digest',
+        'concept_met_since_last_review',
+        'occurred_at',
+        'hlc',
+      });
+      expect(row['opening_kind'], 'apply');
+      expect(row['outcome_kind'], 'graded');
+      expect(row['counts_as'], 'conceptReview');
+      expect(row['reply_text'], testReplyText);
+      expect(row['concept_met_since_last_review'], 0);
+      expect(row['hlc'], isNotEmpty);
+    });
+
+    test('an evidence event survives the wire to another device', () async {
+      final events = [
+        testEvidenceEvent(id: 'graded'),
+        testEvidenceEvent(
+          id: 'skipped',
+          reply: '',
+          outcome: const Unanswered(),
+          countsAs: null,
+          metSince: true,
+        ),
+      ];
+      for (final e in events) {
+        await repoA.addEvidenceEvent(e);
+      }
+
+      final wire =
+          jsonDecode(
+                jsonEncode(
+                  (await repoA.getChangeset(modifiedAfter: '')).toJson(),
+                ),
+              )
+              as Map<String, dynamic>;
+      final written = await repoB.mergeChangeset(GraphChangeset.fromJson(wire));
+      expect(written, 2);
+
+      final onB = {for (final e in await repoB.loadEvidenceEvents()) e.id: e};
+      final graded = onB['graded']!;
+      expect(graded.reply.text, testReplyText);
+      expect(graded.rubric, events.first.rubric);
+      expect(graded.visibleTextDigest, events.first.visibleTextDigest);
+      expect((graded.outcome as Graded).receipt.parroted, {0});
+      expect(onB['skipped']!.outcome, isA<Unanswered>());
+      expect(onB['skipped']!.countsAs, isNull);
+      expect(onB['skipped']!.conceptMetSinceLastReview, isTrue);
+
+      // Merging the same rows again writes nothing.
+      expect(await repoB.mergeChangeset(GraphChangeset.fromJson(wire)), 0);
+    });
+
+    test('evidence rows this version cannot read are dropped', () async {
+      await repoA.addEvidenceEvent(testEvidenceEvent());
+      final row =
+          (await repoA.getChangeset(
+            modifiedAfter: '',
+          )).toJson()['evidence_events']!.single;
+
+      final changeset = GraphChangeset.fromJson({
+        'evidence_events': [
+          row,
+          {...row, 'id': 'riddle', 'opening_kind': 'riddle'},
+          {...row, 'id': 'no-receipt', 'outcome_detail': null},
+          {...row, 'id': 'foreign-reply', 'reply_text': 'other words'},
+          {...row, 'id': 'no-version', 'grader_version': '{}'},
+          {...row, 'id': 'missing-column'}..remove('rubric'),
+        ],
+      });
+
+      expect(changeset.evidenceEvents.map((e) => e.id), [row['id']]);
     });
 
     test('composite key handling for topic-documents', () async {

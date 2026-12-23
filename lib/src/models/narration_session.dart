@@ -3,12 +3,14 @@ import 'dart:typed_data';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:meta/meta.dart';
 
+import 'opening.dart';
 import 'timestamped_concept.dart';
 
 /// Phase of the narration pipeline state machine.
 ///
 /// Flow: idle → generatingScript → synthesizingAudio → ready → playing ↔ paused → completed
-/// Any phase may transition to error on failure.
+/// A script with an opening also passes playing → awaitingReply → playing
+/// once. Any phase may transition to error on failure.
 enum NarrationPhase {
   /// No narration active.
   idle,
@@ -27,6 +29,9 @@ enum NarrationPhase {
 
   /// Playback is paused.
   paused,
+
+  /// The story has paused at its opening and waits for the learner's reply.
+  awaitingReply,
 
   /// Playback completed naturally.
   completed,
@@ -50,9 +55,11 @@ class NarrationSession {
     this.positionSeconds = 0.0,
     this.activeConcepts = const ISetConst({}),
     this.errorMessage = '',
+    this.opening,
   });
 
   const NarrationSession._raw({
+    required this.opening,
     required this.phase,
     required this.scriptText,
     required this.timestampedConcepts,
@@ -87,6 +94,10 @@ class NarrationSession {
   /// Error description when [phase] is [NarrationPhase.error].
   final String errorMessage;
 
+  /// The opening the story asks before it tells, if it has one. Set with
+  /// the script and kept for the session.
+  final StoryOpening? opening;
+
   /// Create a copy with the specified fields replaced.
   NarrationSession copyWith({
     NarrationPhase? phase,
@@ -97,8 +108,10 @@ class NarrationSession {
     double? positionSeconds,
     ISet<String>? activeConcepts,
     String? errorMessage,
+    StoryOpening? opening,
   }) {
     return NarrationSession._raw(
+      opening: opening ?? this.opening,
       phase: phase ?? this.phase,
       scriptText: scriptText ?? this.scriptText,
       timestampedConcepts: timestampedConcepts ?? this.timestampedConcepts,

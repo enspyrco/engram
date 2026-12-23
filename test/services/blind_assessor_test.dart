@@ -59,6 +59,10 @@ const _production =
     'Precision and recall. You normalize so that  big counts\n'
     "don't swamp small ones.";
 
+const _opening =
+    'Two spam filters flag mail; one sees ten times the traffic. How would '
+    'you compare them fairly?';
+
 final _bothTerms = _cite(0, ['Precision', 'and', 'recall.']);
 final _why = _cite(7, ['big', 'counts', "don't", 'swamp', 'small', 'ones.']);
 
@@ -79,9 +83,7 @@ void main() {
 
   Future<AssessmentOutcome> assess([String production = _production]) =>
       assessor.assess(
-        question: 'Which two terms, and why normalize?',
-        referenceAnswer:
-            'Precision and recall; normalization stops scale bias.',
+        opening: _opening,
         rubric: _rubric,
         production: AnswerText.of(production),
       );
@@ -367,4 +369,44 @@ void main() {
     ]);
     expect(request.toolChoice, isA<ToolChoiceAuto>());
   });
+
+  test(
+    'the grader gets the opening and its rubric, and no model answer',
+    () async {
+      replyWith(_grading(fullMarks()));
+
+      await assess();
+
+      final request =
+          verify(() => client.messages.create(captureAny())).captured.single
+              as MessageCreateRequest; // cast-ok: mocktail captures as dynamic
+      final text = switch (request.messages.single.content) {
+        TextMessageContent(text: final value) => value,
+        _ => fail('expected text content'),
+      };
+      final payload =
+          jsonDecode(text)
+              as Map<
+                String,
+                dynamic
+              >; // cast-ok: test decodes what the assessor encoded
+      expect(payload.keys, {
+        'opening',
+        'rubric',
+        'learner_answer',
+        'learner_tokens',
+      });
+      expect(payload['opening'], _opening);
+      expect(payload['rubric'], [
+        {'index': 0, 'criterion': 'names both terms'},
+        {'index': 1, 'criterion': 'explains why normalization is needed'},
+      ]);
+      final system = switch (request.system) {
+        TextSystemPrompt(:final text) => text,
+        _ => fail('expected a text system prompt'),
+      };
+      expect(system, isNot(contains('reference')));
+      expect(system, contains('There is no model answer'));
+    },
+  );
 }

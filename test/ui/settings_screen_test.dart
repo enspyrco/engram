@@ -1,3 +1,4 @@
+import 'package:engram/src/models/opening.dart';
 import 'package:engram/src/providers/settings_provider.dart';
 import 'package:engram/src/ui/screens/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,6 +69,39 @@ void main() {
       );
       final config = container.read(settingsProvider);
       expect(config.outlineApiUrl, 'https://wiki.test.com');
+    });
+
+    testWidgets('story grades drive scheduling only once switched on', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsScreen)),
+      );
+      final repo = container.read(settingsRepositoryProvider);
+      expect(repo.getGradesDriveScheduling(OpeningKind.apply), isFalse);
+
+      final tile = find.widgetWithText(
+        SwitchListTile,
+        'Story grades drive scheduling',
+      );
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      expect(repo.getGradesDriveScheduling(OpeningKind.apply), isTrue);
+      for (final kind in OpeningKind.values.where(
+        (k) => k != OpeningKind.apply,
+      )) {
+        expect(repo.getGradesDriveScheduling(kind), isFalse);
+      }
     });
 
     testWidgets('offers no way to join a wiki group', (tester) async {

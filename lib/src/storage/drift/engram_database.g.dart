@@ -2151,6 +2151,974 @@ class ConceptMeetingsCompanion extends UpdateCompanion<ConceptMeetingRow> {
   }
 }
 
+class $EvidenceEventsTable extends EvidenceEvents
+    with TableInfo<$EvidenceEventsTable, EvidenceEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EvidenceEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _walkIdMeta = const VerificationMeta('walkId');
+  @override
+  late final GeneratedColumn<String> walkId = GeneratedColumn<String>(
+    'walk_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _openingKindMeta = const VerificationMeta(
+    'openingKind',
+  );
+  @override
+  late final GeneratedColumn<String> openingKind = GeneratedColumn<String>(
+    'opening_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _openingTextMeta = const VerificationMeta(
+    'openingText',
+  );
+  @override
+  late final GeneratedColumn<String> openingText = GeneratedColumn<String>(
+    'opening_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rubricMeta = const VerificationMeta('rubric');
+  @override
+  late final GeneratedColumn<String> rubric = GeneratedColumn<String>(
+    'rubric',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conceptIdMeta = const VerificationMeta(
+    'conceptId',
+  );
+  @override
+  late final GeneratedColumn<String> conceptId = GeneratedColumn<String>(
+    'concept_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _replyTextMeta = const VerificationMeta(
+    'replyText',
+  );
+  @override
+  late final GeneratedColumn<String> replyText = GeneratedColumn<String>(
+    'reply_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outcomeKindMeta = const VerificationMeta(
+    'outcomeKind',
+  );
+  @override
+  late final GeneratedColumn<String> outcomeKind = GeneratedColumn<String>(
+    'outcome_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outcomeDetailMeta = const VerificationMeta(
+    'outcomeDetail',
+  );
+  @override
+  late final GeneratedColumn<String> outcomeDetail = GeneratedColumn<String>(
+    'outcome_detail',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _graderVersionMeta = const VerificationMeta(
+    'graderVersion',
+  );
+  @override
+  late final GeneratedColumn<String> graderVersion = GeneratedColumn<String>(
+    'grader_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _countsAsMeta = const VerificationMeta(
+    'countsAs',
+  );
+  @override
+  late final GeneratedColumn<String> countsAs = GeneratedColumn<String>(
+    'counts_as',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _visibleTextDigestMeta = const VerificationMeta(
+    'visibleTextDigest',
+  );
+  @override
+  late final GeneratedColumn<String> visibleTextDigest =
+      GeneratedColumn<String>(
+        'visible_text_digest',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _conceptMetSinceLastReviewMeta =
+      const VerificationMeta('conceptMetSinceLastReview');
+  @override
+  late final GeneratedColumn<bool> conceptMetSinceLastReview =
+      GeneratedColumn<bool>(
+        'concept_met_since_last_review',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("concept_met_since_last_review" IN (0, 1))',
+        ),
+      );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  @override
+  late final GeneratedColumn<String> occurredAt = GeneratedColumn<String>(
+    'occurred_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hlcMeta = const VerificationMeta('hlc');
+  @override
+  late final GeneratedColumn<String> hlc = GeneratedColumn<String>(
+    'hlc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    walkId,
+    position,
+    openingKind,
+    openingText,
+    rubric,
+    conceptId,
+    replyText,
+    outcomeKind,
+    outcomeDetail,
+    graderVersion,
+    countsAs,
+    visibleTextDigest,
+    conceptMetSinceLastReview,
+    occurredAt,
+    hlc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'evidence_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EvidenceEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('walk_id')) {
+      context.handle(
+        _walkIdMeta,
+        walkId.isAcceptableOrUnknown(data['walk_id']!, _walkIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_walkIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('opening_kind')) {
+      context.handle(
+        _openingKindMeta,
+        openingKind.isAcceptableOrUnknown(
+          data['opening_kind']!,
+          _openingKindMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_openingKindMeta);
+    }
+    if (data.containsKey('opening_text')) {
+      context.handle(
+        _openingTextMeta,
+        openingText.isAcceptableOrUnknown(
+          data['opening_text']!,
+          _openingTextMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_openingTextMeta);
+    }
+    if (data.containsKey('rubric')) {
+      context.handle(
+        _rubricMeta,
+        rubric.isAcceptableOrUnknown(data['rubric']!, _rubricMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rubricMeta);
+    }
+    if (data.containsKey('concept_id')) {
+      context.handle(
+        _conceptIdMeta,
+        conceptId.isAcceptableOrUnknown(data['concept_id']!, _conceptIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_conceptIdMeta);
+    }
+    if (data.containsKey('reply_text')) {
+      context.handle(
+        _replyTextMeta,
+        replyText.isAcceptableOrUnknown(data['reply_text']!, _replyTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_replyTextMeta);
+    }
+    if (data.containsKey('outcome_kind')) {
+      context.handle(
+        _outcomeKindMeta,
+        outcomeKind.isAcceptableOrUnknown(
+          data['outcome_kind']!,
+          _outcomeKindMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_outcomeKindMeta);
+    }
+    if (data.containsKey('outcome_detail')) {
+      context.handle(
+        _outcomeDetailMeta,
+        outcomeDetail.isAcceptableOrUnknown(
+          data['outcome_detail']!,
+          _outcomeDetailMeta,
+        ),
+      );
+    }
+    if (data.containsKey('grader_version')) {
+      context.handle(
+        _graderVersionMeta,
+        graderVersion.isAcceptableOrUnknown(
+          data['grader_version']!,
+          _graderVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_graderVersionMeta);
+    }
+    if (data.containsKey('counts_as')) {
+      context.handle(
+        _countsAsMeta,
+        countsAs.isAcceptableOrUnknown(data['counts_as']!, _countsAsMeta),
+      );
+    }
+    if (data.containsKey('visible_text_digest')) {
+      context.handle(
+        _visibleTextDigestMeta,
+        visibleTextDigest.isAcceptableOrUnknown(
+          data['visible_text_digest']!,
+          _visibleTextDigestMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_visibleTextDigestMeta);
+    }
+    if (data.containsKey('concept_met_since_last_review')) {
+      context.handle(
+        _conceptMetSinceLastReviewMeta,
+        conceptMetSinceLastReview.isAcceptableOrUnknown(
+          data['concept_met_since_last_review']!,
+          _conceptMetSinceLastReviewMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conceptMetSinceLastReviewMeta);
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('hlc')) {
+      context.handle(
+        _hlcMeta,
+        hlc.isAcceptableOrUnknown(data['hlc']!, _hlcMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EvidenceEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EvidenceEventRow(
+      id:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}id'],
+          )!,
+      walkId:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}walk_id'],
+          )!,
+      position:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.int,
+            data['${effectivePrefix}position'],
+          )!,
+      openingKind:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}opening_kind'],
+          )!,
+      openingText:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}opening_text'],
+          )!,
+      rubric:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}rubric'],
+          )!,
+      conceptId:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}concept_id'],
+          )!,
+      replyText:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}reply_text'],
+          )!,
+      outcomeKind:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}outcome_kind'],
+          )!,
+      outcomeDetail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outcome_detail'],
+      ),
+      graderVersion:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}grader_version'],
+          )!,
+      countsAs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counts_as'],
+      ),
+      visibleTextDigest:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}visible_text_digest'],
+          )!,
+      conceptMetSinceLastReview:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.bool,
+            data['${effectivePrefix}concept_met_since_last_review'],
+          )!,
+      occurredAt:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}occurred_at'],
+          )!,
+      hlc:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}hlc'],
+          )!,
+    );
+  }
+
+  @override
+  $EvidenceEventsTable createAlias(String alias) {
+    return $EvidenceEventsTable(attachedDatabase, alias);
+  }
+}
+
+class EvidenceEventRow extends DataClass
+    implements Insertable<EvidenceEventRow> {
+  final String id;
+  final String walkId;
+  final int position;
+  final String openingKind;
+  final String openingText;
+
+  /// The rubric's criteria as a JSON list.
+  final String rubric;
+  final String conceptId;
+  final String replyText;
+  final String outcomeKind;
+
+  /// The receipt or failure as JSON; null for an unanswered opening.
+  final String? outcomeDetail;
+
+  /// The grader version as JSON.
+  final String graderVersion;
+
+  /// What the exchange counts as; null when it counts as nothing.
+  final String? countsAs;
+  final String visibleTextDigest;
+  final bool conceptMetSinceLastReview;
+  final String occurredAt;
+  final String hlc;
+  const EvidenceEventRow({
+    required this.id,
+    required this.walkId,
+    required this.position,
+    required this.openingKind,
+    required this.openingText,
+    required this.rubric,
+    required this.conceptId,
+    required this.replyText,
+    required this.outcomeKind,
+    this.outcomeDetail,
+    required this.graderVersion,
+    this.countsAs,
+    required this.visibleTextDigest,
+    required this.conceptMetSinceLastReview,
+    required this.occurredAt,
+    required this.hlc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['walk_id'] = Variable<String>(walkId);
+    map['position'] = Variable<int>(position);
+    map['opening_kind'] = Variable<String>(openingKind);
+    map['opening_text'] = Variable<String>(openingText);
+    map['rubric'] = Variable<String>(rubric);
+    map['concept_id'] = Variable<String>(conceptId);
+    map['reply_text'] = Variable<String>(replyText);
+    map['outcome_kind'] = Variable<String>(outcomeKind);
+    if (!nullToAbsent || outcomeDetail != null) {
+      map['outcome_detail'] = Variable<String>(outcomeDetail);
+    }
+    map['grader_version'] = Variable<String>(graderVersion);
+    if (!nullToAbsent || countsAs != null) {
+      map['counts_as'] = Variable<String>(countsAs);
+    }
+    map['visible_text_digest'] = Variable<String>(visibleTextDigest);
+    map['concept_met_since_last_review'] = Variable<bool>(
+      conceptMetSinceLastReview,
+    );
+    map['occurred_at'] = Variable<String>(occurredAt);
+    map['hlc'] = Variable<String>(hlc);
+    return map;
+  }
+
+  EvidenceEventsCompanion toCompanion(bool nullToAbsent) {
+    return EvidenceEventsCompanion(
+      id: Value(id),
+      walkId: Value(walkId),
+      position: Value(position),
+      openingKind: Value(openingKind),
+      openingText: Value(openingText),
+      rubric: Value(rubric),
+      conceptId: Value(conceptId),
+      replyText: Value(replyText),
+      outcomeKind: Value(outcomeKind),
+      outcomeDetail:
+          outcomeDetail == null && nullToAbsent
+              ? const Value.absent()
+              : Value(outcomeDetail),
+      graderVersion: Value(graderVersion),
+      countsAs:
+          countsAs == null && nullToAbsent
+              ? const Value.absent()
+              : Value(countsAs),
+      visibleTextDigest: Value(visibleTextDigest),
+      conceptMetSinceLastReview: Value(conceptMetSinceLastReview),
+      occurredAt: Value(occurredAt),
+      hlc: Value(hlc),
+    );
+  }
+
+  factory EvidenceEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EvidenceEventRow(
+      id: serializer.fromJson<String>(json['id']),
+      walkId: serializer.fromJson<String>(json['walkId']),
+      position: serializer.fromJson<int>(json['position']),
+      openingKind: serializer.fromJson<String>(json['openingKind']),
+      openingText: serializer.fromJson<String>(json['openingText']),
+      rubric: serializer.fromJson<String>(json['rubric']),
+      conceptId: serializer.fromJson<String>(json['conceptId']),
+      replyText: serializer.fromJson<String>(json['replyText']),
+      outcomeKind: serializer.fromJson<String>(json['outcomeKind']),
+      outcomeDetail: serializer.fromJson<String?>(json['outcomeDetail']),
+      graderVersion: serializer.fromJson<String>(json['graderVersion']),
+      countsAs: serializer.fromJson<String?>(json['countsAs']),
+      visibleTextDigest: serializer.fromJson<String>(json['visibleTextDigest']),
+      conceptMetSinceLastReview: serializer.fromJson<bool>(
+        json['conceptMetSinceLastReview'],
+      ),
+      occurredAt: serializer.fromJson<String>(json['occurredAt']),
+      hlc: serializer.fromJson<String>(json['hlc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'walkId': serializer.toJson<String>(walkId),
+      'position': serializer.toJson<int>(position),
+      'openingKind': serializer.toJson<String>(openingKind),
+      'openingText': serializer.toJson<String>(openingText),
+      'rubric': serializer.toJson<String>(rubric),
+      'conceptId': serializer.toJson<String>(conceptId),
+      'replyText': serializer.toJson<String>(replyText),
+      'outcomeKind': serializer.toJson<String>(outcomeKind),
+      'outcomeDetail': serializer.toJson<String?>(outcomeDetail),
+      'graderVersion': serializer.toJson<String>(graderVersion),
+      'countsAs': serializer.toJson<String?>(countsAs),
+      'visibleTextDigest': serializer.toJson<String>(visibleTextDigest),
+      'conceptMetSinceLastReview': serializer.toJson<bool>(
+        conceptMetSinceLastReview,
+      ),
+      'occurredAt': serializer.toJson<String>(occurredAt),
+      'hlc': serializer.toJson<String>(hlc),
+    };
+  }
+
+  EvidenceEventRow copyWith({
+    String? id,
+    String? walkId,
+    int? position,
+    String? openingKind,
+    String? openingText,
+    String? rubric,
+    String? conceptId,
+    String? replyText,
+    String? outcomeKind,
+    Value<String?> outcomeDetail = const Value.absent(),
+    String? graderVersion,
+    Value<String?> countsAs = const Value.absent(),
+    String? visibleTextDigest,
+    bool? conceptMetSinceLastReview,
+    String? occurredAt,
+    String? hlc,
+  }) => EvidenceEventRow(
+    id: id ?? this.id,
+    walkId: walkId ?? this.walkId,
+    position: position ?? this.position,
+    openingKind: openingKind ?? this.openingKind,
+    openingText: openingText ?? this.openingText,
+    rubric: rubric ?? this.rubric,
+    conceptId: conceptId ?? this.conceptId,
+    replyText: replyText ?? this.replyText,
+    outcomeKind: outcomeKind ?? this.outcomeKind,
+    outcomeDetail:
+        outcomeDetail.present ? outcomeDetail.value : this.outcomeDetail,
+    graderVersion: graderVersion ?? this.graderVersion,
+    countsAs: countsAs.present ? countsAs.value : this.countsAs,
+    visibleTextDigest: visibleTextDigest ?? this.visibleTextDigest,
+    conceptMetSinceLastReview:
+        conceptMetSinceLastReview ?? this.conceptMetSinceLastReview,
+    occurredAt: occurredAt ?? this.occurredAt,
+    hlc: hlc ?? this.hlc,
+  );
+  EvidenceEventRow copyWithCompanion(EvidenceEventsCompanion data) {
+    return EvidenceEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      walkId: data.walkId.present ? data.walkId.value : this.walkId,
+      position: data.position.present ? data.position.value : this.position,
+      openingKind:
+          data.openingKind.present ? data.openingKind.value : this.openingKind,
+      openingText:
+          data.openingText.present ? data.openingText.value : this.openingText,
+      rubric: data.rubric.present ? data.rubric.value : this.rubric,
+      conceptId: data.conceptId.present ? data.conceptId.value : this.conceptId,
+      replyText: data.replyText.present ? data.replyText.value : this.replyText,
+      outcomeKind:
+          data.outcomeKind.present ? data.outcomeKind.value : this.outcomeKind,
+      outcomeDetail:
+          data.outcomeDetail.present
+              ? data.outcomeDetail.value
+              : this.outcomeDetail,
+      graderVersion:
+          data.graderVersion.present
+              ? data.graderVersion.value
+              : this.graderVersion,
+      countsAs: data.countsAs.present ? data.countsAs.value : this.countsAs,
+      visibleTextDigest:
+          data.visibleTextDigest.present
+              ? data.visibleTextDigest.value
+              : this.visibleTextDigest,
+      conceptMetSinceLastReview:
+          data.conceptMetSinceLastReview.present
+              ? data.conceptMetSinceLastReview.value
+              : this.conceptMetSinceLastReview,
+      occurredAt:
+          data.occurredAt.present ? data.occurredAt.value : this.occurredAt,
+      hlc: data.hlc.present ? data.hlc.value : this.hlc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EvidenceEventRow(')
+          ..write('id: $id, ')
+          ..write('walkId: $walkId, ')
+          ..write('position: $position, ')
+          ..write('openingKind: $openingKind, ')
+          ..write('openingText: $openingText, ')
+          ..write('rubric: $rubric, ')
+          ..write('conceptId: $conceptId, ')
+          ..write('replyText: $replyText, ')
+          ..write('outcomeKind: $outcomeKind, ')
+          ..write('outcomeDetail: $outcomeDetail, ')
+          ..write('graderVersion: $graderVersion, ')
+          ..write('countsAs: $countsAs, ')
+          ..write('visibleTextDigest: $visibleTextDigest, ')
+          ..write('conceptMetSinceLastReview: $conceptMetSinceLastReview, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('hlc: $hlc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    walkId,
+    position,
+    openingKind,
+    openingText,
+    rubric,
+    conceptId,
+    replyText,
+    outcomeKind,
+    outcomeDetail,
+    graderVersion,
+    countsAs,
+    visibleTextDigest,
+    conceptMetSinceLastReview,
+    occurredAt,
+    hlc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EvidenceEventRow &&
+          other.id == this.id &&
+          other.walkId == this.walkId &&
+          other.position == this.position &&
+          other.openingKind == this.openingKind &&
+          other.openingText == this.openingText &&
+          other.rubric == this.rubric &&
+          other.conceptId == this.conceptId &&
+          other.replyText == this.replyText &&
+          other.outcomeKind == this.outcomeKind &&
+          other.outcomeDetail == this.outcomeDetail &&
+          other.graderVersion == this.graderVersion &&
+          other.countsAs == this.countsAs &&
+          other.visibleTextDigest == this.visibleTextDigest &&
+          other.conceptMetSinceLastReview == this.conceptMetSinceLastReview &&
+          other.occurredAt == this.occurredAt &&
+          other.hlc == this.hlc);
+}
+
+class EvidenceEventsCompanion extends UpdateCompanion<EvidenceEventRow> {
+  final Value<String> id;
+  final Value<String> walkId;
+  final Value<int> position;
+  final Value<String> openingKind;
+  final Value<String> openingText;
+  final Value<String> rubric;
+  final Value<String> conceptId;
+  final Value<String> replyText;
+  final Value<String> outcomeKind;
+  final Value<String?> outcomeDetail;
+  final Value<String> graderVersion;
+  final Value<String?> countsAs;
+  final Value<String> visibleTextDigest;
+  final Value<bool> conceptMetSinceLastReview;
+  final Value<String> occurredAt;
+  final Value<String> hlc;
+  final Value<int> rowid;
+  const EvidenceEventsCompanion({
+    this.id = const Value.absent(),
+    this.walkId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.openingKind = const Value.absent(),
+    this.openingText = const Value.absent(),
+    this.rubric = const Value.absent(),
+    this.conceptId = const Value.absent(),
+    this.replyText = const Value.absent(),
+    this.outcomeKind = const Value.absent(),
+    this.outcomeDetail = const Value.absent(),
+    this.graderVersion = const Value.absent(),
+    this.countsAs = const Value.absent(),
+    this.visibleTextDigest = const Value.absent(),
+    this.conceptMetSinceLastReview = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.hlc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EvidenceEventsCompanion.insert({
+    required String id,
+    required String walkId,
+    required int position,
+    required String openingKind,
+    required String openingText,
+    required String rubric,
+    required String conceptId,
+    required String replyText,
+    required String outcomeKind,
+    this.outcomeDetail = const Value.absent(),
+    required String graderVersion,
+    this.countsAs = const Value.absent(),
+    required String visibleTextDigest,
+    required bool conceptMetSinceLastReview,
+    required String occurredAt,
+    this.hlc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       walkId = Value(walkId),
+       position = Value(position),
+       openingKind = Value(openingKind),
+       openingText = Value(openingText),
+       rubric = Value(rubric),
+       conceptId = Value(conceptId),
+       replyText = Value(replyText),
+       outcomeKind = Value(outcomeKind),
+       graderVersion = Value(graderVersion),
+       visibleTextDigest = Value(visibleTextDigest),
+       conceptMetSinceLastReview = Value(conceptMetSinceLastReview),
+       occurredAt = Value(occurredAt);
+  static Insertable<EvidenceEventRow> custom({
+    Expression<String>? id,
+    Expression<String>? walkId,
+    Expression<int>? position,
+    Expression<String>? openingKind,
+    Expression<String>? openingText,
+    Expression<String>? rubric,
+    Expression<String>? conceptId,
+    Expression<String>? replyText,
+    Expression<String>? outcomeKind,
+    Expression<String>? outcomeDetail,
+    Expression<String>? graderVersion,
+    Expression<String>? countsAs,
+    Expression<String>? visibleTextDigest,
+    Expression<bool>? conceptMetSinceLastReview,
+    Expression<String>? occurredAt,
+    Expression<String>? hlc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (walkId != null) 'walk_id': walkId,
+      if (position != null) 'position': position,
+      if (openingKind != null) 'opening_kind': openingKind,
+      if (openingText != null) 'opening_text': openingText,
+      if (rubric != null) 'rubric': rubric,
+      if (conceptId != null) 'concept_id': conceptId,
+      if (replyText != null) 'reply_text': replyText,
+      if (outcomeKind != null) 'outcome_kind': outcomeKind,
+      if (outcomeDetail != null) 'outcome_detail': outcomeDetail,
+      if (graderVersion != null) 'grader_version': graderVersion,
+      if (countsAs != null) 'counts_as': countsAs,
+      if (visibleTextDigest != null) 'visible_text_digest': visibleTextDigest,
+      if (conceptMetSinceLastReview != null)
+        'concept_met_since_last_review': conceptMetSinceLastReview,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (hlc != null) 'hlc': hlc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EvidenceEventsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? walkId,
+    Value<int>? position,
+    Value<String>? openingKind,
+    Value<String>? openingText,
+    Value<String>? rubric,
+    Value<String>? conceptId,
+    Value<String>? replyText,
+    Value<String>? outcomeKind,
+    Value<String?>? outcomeDetail,
+    Value<String>? graderVersion,
+    Value<String?>? countsAs,
+    Value<String>? visibleTextDigest,
+    Value<bool>? conceptMetSinceLastReview,
+    Value<String>? occurredAt,
+    Value<String>? hlc,
+    Value<int>? rowid,
+  }) {
+    return EvidenceEventsCompanion(
+      id: id ?? this.id,
+      walkId: walkId ?? this.walkId,
+      position: position ?? this.position,
+      openingKind: openingKind ?? this.openingKind,
+      openingText: openingText ?? this.openingText,
+      rubric: rubric ?? this.rubric,
+      conceptId: conceptId ?? this.conceptId,
+      replyText: replyText ?? this.replyText,
+      outcomeKind: outcomeKind ?? this.outcomeKind,
+      outcomeDetail: outcomeDetail ?? this.outcomeDetail,
+      graderVersion: graderVersion ?? this.graderVersion,
+      countsAs: countsAs ?? this.countsAs,
+      visibleTextDigest: visibleTextDigest ?? this.visibleTextDigest,
+      conceptMetSinceLastReview:
+          conceptMetSinceLastReview ?? this.conceptMetSinceLastReview,
+      occurredAt: occurredAt ?? this.occurredAt,
+      hlc: hlc ?? this.hlc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (walkId.present) {
+      map['walk_id'] = Variable<String>(walkId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (openingKind.present) {
+      map['opening_kind'] = Variable<String>(openingKind.value);
+    }
+    if (openingText.present) {
+      map['opening_text'] = Variable<String>(openingText.value);
+    }
+    if (rubric.present) {
+      map['rubric'] = Variable<String>(rubric.value);
+    }
+    if (conceptId.present) {
+      map['concept_id'] = Variable<String>(conceptId.value);
+    }
+    if (replyText.present) {
+      map['reply_text'] = Variable<String>(replyText.value);
+    }
+    if (outcomeKind.present) {
+      map['outcome_kind'] = Variable<String>(outcomeKind.value);
+    }
+    if (outcomeDetail.present) {
+      map['outcome_detail'] = Variable<String>(outcomeDetail.value);
+    }
+    if (graderVersion.present) {
+      map['grader_version'] = Variable<String>(graderVersion.value);
+    }
+    if (countsAs.present) {
+      map['counts_as'] = Variable<String>(countsAs.value);
+    }
+    if (visibleTextDigest.present) {
+      map['visible_text_digest'] = Variable<String>(visibleTextDigest.value);
+    }
+    if (conceptMetSinceLastReview.present) {
+      map['concept_met_since_last_review'] = Variable<bool>(
+        conceptMetSinceLastReview.value,
+      );
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<String>(occurredAt.value);
+    }
+    if (hlc.present) {
+      map['hlc'] = Variable<String>(hlc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EvidenceEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('walkId: $walkId, ')
+          ..write('position: $position, ')
+          ..write('openingKind: $openingKind, ')
+          ..write('openingText: $openingText, ')
+          ..write('rubric: $rubric, ')
+          ..write('conceptId: $conceptId, ')
+          ..write('replyText: $replyText, ')
+          ..write('outcomeKind: $outcomeKind, ')
+          ..write('outcomeDetail: $outcomeDetail, ')
+          ..write('graderVersion: $graderVersion, ')
+          ..write('countsAs: $countsAs, ')
+          ..write('visibleTextDigest: $visibleTextDigest, ')
+          ..write('conceptMetSinceLastReview: $conceptMetSinceLastReview, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('hlc: $hlc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $DriftDocumentsTable extends DriftDocuments
     with TableInfo<$DriftDocumentsTable, DriftDocument> {
   @override
@@ -3831,6 +4799,7 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
   late final $ConceptMeetingsTable conceptMeetings = $ConceptMeetingsTable(
     this,
   );
+  late final $EvidenceEventsTable evidenceEvents = $EvidenceEventsTable(this);
   late final $DriftDocumentsTable driftDocuments = $DriftDocumentsTable(this);
   late final $DriftTopicsTable driftTopics = $DriftTopicsTable(this);
   late final $DriftTopicDocumentsTable driftTopicDocuments =
@@ -3873,6 +4842,14 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
     'idx_concept_meetings_hlc',
     'CREATE INDEX idx_concept_meetings_hlc ON concept_meetings (hlc)',
   );
+  late final Index idxEvidenceEventsConcept = Index(
+    'idx_evidence_events_concept',
+    'CREATE INDEX idx_evidence_events_concept ON evidence_events (concept_id)',
+  );
+  late final Index idxEvidenceEventsHlc = Index(
+    'idx_evidence_events_hlc',
+    'CREATE INDEX idx_evidence_events_hlc ON evidence_events (hlc)',
+  );
   late final Index idxDriftDocumentsHlc = Index(
     'idx_drift_documents_hlc',
     'CREATE INDEX idx_drift_documents_hlc ON drift_documents (hlc)',
@@ -3894,6 +4871,7 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
     driftRelationships,
     conceptSchedules,
     conceptMeetings,
+    evidenceEvents,
     driftDocuments,
     driftTopics,
     driftTopicDocuments,
@@ -3907,6 +4885,8 @@ abstract class _$EngramDatabase extends GeneratedDatabase {
     idxConceptSchedulesHlc,
     idxConceptMeetingsConcept,
     idxConceptMeetingsHlc,
+    idxEvidenceEventsConcept,
+    idxEvidenceEventsHlc,
     idxDriftDocumentsHlc,
     idxDriftTopicsHlc,
     idxDriftTopicDocumentsHlc,
@@ -5100,6 +6080,458 @@ typedef $$ConceptMeetingsTableProcessedTableManager =
       ConceptMeetingRow,
       PrefetchHooks Function()
     >;
+typedef $$EvidenceEventsTableCreateCompanionBuilder =
+    EvidenceEventsCompanion Function({
+      required String id,
+      required String walkId,
+      required int position,
+      required String openingKind,
+      required String openingText,
+      required String rubric,
+      required String conceptId,
+      required String replyText,
+      required String outcomeKind,
+      Value<String?> outcomeDetail,
+      required String graderVersion,
+      Value<String?> countsAs,
+      required String visibleTextDigest,
+      required bool conceptMetSinceLastReview,
+      required String occurredAt,
+      Value<String> hlc,
+      Value<int> rowid,
+    });
+typedef $$EvidenceEventsTableUpdateCompanionBuilder =
+    EvidenceEventsCompanion Function({
+      Value<String> id,
+      Value<String> walkId,
+      Value<int> position,
+      Value<String> openingKind,
+      Value<String> openingText,
+      Value<String> rubric,
+      Value<String> conceptId,
+      Value<String> replyText,
+      Value<String> outcomeKind,
+      Value<String?> outcomeDetail,
+      Value<String> graderVersion,
+      Value<String?> countsAs,
+      Value<String> visibleTextDigest,
+      Value<bool> conceptMetSinceLastReview,
+      Value<String> occurredAt,
+      Value<String> hlc,
+      Value<int> rowid,
+    });
+
+class $$EvidenceEventsTableFilterComposer
+    extends Composer<_$EngramDatabase, $EvidenceEventsTable> {
+  $$EvidenceEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get walkId => $composableBuilder(
+    column: $table.walkId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get openingKind => $composableBuilder(
+    column: $table.openingKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get openingText => $composableBuilder(
+    column: $table.openingText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rubric => $composableBuilder(
+    column: $table.rubric,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conceptId => $composableBuilder(
+    column: $table.conceptId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replyText => $composableBuilder(
+    column: $table.replyText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outcomeKind => $composableBuilder(
+    column: $table.outcomeKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outcomeDetail => $composableBuilder(
+    column: $table.outcomeDetail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get graderVersion => $composableBuilder(
+    column: $table.graderVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get countsAs => $composableBuilder(
+    column: $table.countsAs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibleTextDigest => $composableBuilder(
+    column: $table.visibleTextDigest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get conceptMetSinceLastReview => $composableBuilder(
+    column: $table.conceptMetSinceLastReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EvidenceEventsTableOrderingComposer
+    extends Composer<_$EngramDatabase, $EvidenceEventsTable> {
+  $$EvidenceEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get walkId => $composableBuilder(
+    column: $table.walkId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get openingKind => $composableBuilder(
+    column: $table.openingKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get openingText => $composableBuilder(
+    column: $table.openingText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rubric => $composableBuilder(
+    column: $table.rubric,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conceptId => $composableBuilder(
+    column: $table.conceptId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get replyText => $composableBuilder(
+    column: $table.replyText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outcomeKind => $composableBuilder(
+    column: $table.outcomeKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outcomeDetail => $composableBuilder(
+    column: $table.outcomeDetail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get graderVersion => $composableBuilder(
+    column: $table.graderVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get countsAs => $composableBuilder(
+    column: $table.countsAs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibleTextDigest => $composableBuilder(
+    column: $table.visibleTextDigest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get conceptMetSinceLastReview => $composableBuilder(
+    column: $table.conceptMetSinceLastReview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EvidenceEventsTableAnnotationComposer
+    extends Composer<_$EngramDatabase, $EvidenceEventsTable> {
+  $$EvidenceEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get walkId =>
+      $composableBuilder(column: $table.walkId, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get openingKind => $composableBuilder(
+    column: $table.openingKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get openingText => $composableBuilder(
+    column: $table.openingText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get rubric =>
+      $composableBuilder(column: $table.rubric, builder: (column) => column);
+
+  GeneratedColumn<String> get conceptId =>
+      $composableBuilder(column: $table.conceptId, builder: (column) => column);
+
+  GeneratedColumn<String> get replyText =>
+      $composableBuilder(column: $table.replyText, builder: (column) => column);
+
+  GeneratedColumn<String> get outcomeKind => $composableBuilder(
+    column: $table.outcomeKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get outcomeDetail => $composableBuilder(
+    column: $table.outcomeDetail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get graderVersion => $composableBuilder(
+    column: $table.graderVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get countsAs =>
+      $composableBuilder(column: $table.countsAs, builder: (column) => column);
+
+  GeneratedColumn<String> get visibleTextDigest => $composableBuilder(
+    column: $table.visibleTextDigest,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get conceptMetSinceLastReview => $composableBuilder(
+    column: $table.conceptMetSinceLastReview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get hlc =>
+      $composableBuilder(column: $table.hlc, builder: (column) => column);
+}
+
+class $$EvidenceEventsTableTableManager
+    extends
+        RootTableManager<
+          _$EngramDatabase,
+          $EvidenceEventsTable,
+          EvidenceEventRow,
+          $$EvidenceEventsTableFilterComposer,
+          $$EvidenceEventsTableOrderingComposer,
+          $$EvidenceEventsTableAnnotationComposer,
+          $$EvidenceEventsTableCreateCompanionBuilder,
+          $$EvidenceEventsTableUpdateCompanionBuilder,
+          (
+            EvidenceEventRow,
+            BaseReferences<
+              _$EngramDatabase,
+              $EvidenceEventsTable,
+              EvidenceEventRow
+            >,
+          ),
+          EvidenceEventRow,
+          PrefetchHooks Function()
+        > {
+  $$EvidenceEventsTableTableManager(
+    _$EngramDatabase db,
+    $EvidenceEventsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer:
+              () => $$EvidenceEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer:
+              () =>
+                  $$EvidenceEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer:
+              () => $$EvidenceEventsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> walkId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> openingKind = const Value.absent(),
+                Value<String> openingText = const Value.absent(),
+                Value<String> rubric = const Value.absent(),
+                Value<String> conceptId = const Value.absent(),
+                Value<String> replyText = const Value.absent(),
+                Value<String> outcomeKind = const Value.absent(),
+                Value<String?> outcomeDetail = const Value.absent(),
+                Value<String> graderVersion = const Value.absent(),
+                Value<String?> countsAs = const Value.absent(),
+                Value<String> visibleTextDigest = const Value.absent(),
+                Value<bool> conceptMetSinceLastReview = const Value.absent(),
+                Value<String> occurredAt = const Value.absent(),
+                Value<String> hlc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EvidenceEventsCompanion(
+                id: id,
+                walkId: walkId,
+                position: position,
+                openingKind: openingKind,
+                openingText: openingText,
+                rubric: rubric,
+                conceptId: conceptId,
+                replyText: replyText,
+                outcomeKind: outcomeKind,
+                outcomeDetail: outcomeDetail,
+                graderVersion: graderVersion,
+                countsAs: countsAs,
+                visibleTextDigest: visibleTextDigest,
+                conceptMetSinceLastReview: conceptMetSinceLastReview,
+                occurredAt: occurredAt,
+                hlc: hlc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String walkId,
+                required int position,
+                required String openingKind,
+                required String openingText,
+                required String rubric,
+                required String conceptId,
+                required String replyText,
+                required String outcomeKind,
+                Value<String?> outcomeDetail = const Value.absent(),
+                required String graderVersion,
+                Value<String?> countsAs = const Value.absent(),
+                required String visibleTextDigest,
+                required bool conceptMetSinceLastReview,
+                required String occurredAt,
+                Value<String> hlc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EvidenceEventsCompanion.insert(
+                id: id,
+                walkId: walkId,
+                position: position,
+                openingKind: openingKind,
+                openingText: openingText,
+                rubric: rubric,
+                conceptId: conceptId,
+                replyText: replyText,
+                outcomeKind: outcomeKind,
+                outcomeDetail: outcomeDetail,
+                graderVersion: graderVersion,
+                countsAs: countsAs,
+                visibleTextDigest: visibleTextDigest,
+                conceptMetSinceLastReview: conceptMetSinceLastReview,
+                occurredAt: occurredAt,
+                hlc: hlc,
+                rowid: rowid,
+              ),
+          withReferenceMapper:
+              (p0) =>
+                  p0
+                      .map(
+                        (e) => (
+                          e.readTable<$EvidenceEventsTable, EvidenceEventRow>(
+                            table,
+                          ),
+                          BaseReferences<
+                            _$EngramDatabase,
+                            $EvidenceEventsTable,
+                            EvidenceEventRow
+                          >(db, table, e),
+                        ),
+                      )
+                      .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EvidenceEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$EngramDatabase,
+      $EvidenceEventsTable,
+      EvidenceEventRow,
+      $$EvidenceEventsTableFilterComposer,
+      $$EvidenceEventsTableOrderingComposer,
+      $$EvidenceEventsTableAnnotationComposer,
+      $$EvidenceEventsTableCreateCompanionBuilder,
+      $$EvidenceEventsTableUpdateCompanionBuilder,
+      (
+        EvidenceEventRow,
+        BaseReferences<
+          _$EngramDatabase,
+          $EvidenceEventsTable,
+          EvidenceEventRow
+        >,
+      ),
+      EvidenceEventRow,
+      PrefetchHooks Function()
+    >;
 typedef $$DriftDocumentsTableCreateCompanionBuilder =
     DriftDocumentsCompanion Function({
       required String documentId,
@@ -6088,6 +7520,8 @@ class $EngramDatabaseManager {
       $$ConceptSchedulesTableTableManager(_db, _db.conceptSchedules);
   $$ConceptMeetingsTableTableManager get conceptMeetings =>
       $$ConceptMeetingsTableTableManager(_db, _db.conceptMeetings);
+  $$EvidenceEventsTableTableManager get evidenceEvents =>
+      $$EvidenceEventsTableTableManager(_db, _db.evidenceEvents);
   $$DriftDocumentsTableTableManager get driftDocuments =>
       $$DriftDocumentsTableTableManager(_db, _db.driftDocuments);
   $$DriftTopicsTableTableManager get driftTopics =>

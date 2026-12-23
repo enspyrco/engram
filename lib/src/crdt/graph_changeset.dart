@@ -4,6 +4,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
 import '../engine/fsrs_engine.dart';
 import '../models/concept_meeting.dart';
+import '../storage/drift/drift_mappers.dart';
 import '../storage/drift/engram_database.dart';
 import '../storage/drift/type_converters.dart';
 
@@ -23,6 +24,7 @@ class GraphChangeset {
     this.relationships = const [],
     this.conceptSchedules = const [],
     this.conceptMeetings = const [],
+    this.evidenceEvents = const [],
     this.documents = const [],
     this.topics = const [],
     this.topicDocuments = const [],
@@ -47,6 +49,10 @@ class GraphChangeset {
         json['concept_meetings'],
         _conceptMeetingFromJson,
       ),
+      evidenceEvents: _parseRows(
+        json['evidence_events'],
+        _evidenceEventFromJson,
+      ),
       documents: _parseList(json['drift_documents'], _documentFromJson),
       topics: _parseList(json['drift_topics'], _topicFromJson),
       topicDocuments: _parseList(
@@ -60,6 +66,7 @@ class GraphChangeset {
   final List<DriftRelationship> relationships;
   final List<ConceptScheduleRow> conceptSchedules;
   final List<ConceptMeetingRow> conceptMeetings;
+  final List<EvidenceEventRow> evidenceEvents;
   final List<DriftDocument> documents;
   final List<DriftTopic> topics;
   final List<DriftTopicDocument> topicDocuments;
@@ -70,6 +77,7 @@ class GraphChangeset {
       relationships.isEmpty &&
       conceptSchedules.isEmpty &&
       conceptMeetings.isEmpty &&
+      evidenceEvents.isEmpty &&
       documents.isEmpty &&
       topics.isEmpty &&
       topicDocuments.isEmpty;
@@ -80,6 +88,7 @@ class GraphChangeset {
       relationships.length +
       conceptSchedules.length +
       conceptMeetings.length +
+      evidenceEvents.length +
       documents.length +
       topics.length +
       topicDocuments.length;
@@ -105,6 +114,9 @@ class GraphChangeset {
     }
     for (final m in conceptMeetings) {
       if (m.hlc.compareTo(best) > 0) best = m.hlc;
+    }
+    for (final e in evidenceEvents) {
+      if (e.hlc.compareTo(best) > 0) best = e.hlc;
     }
     for (final d in documents) {
       if (d.hlc.compareTo(best) > 0) best = d.hlc;
@@ -134,6 +146,8 @@ class GraphChangeset {
             conceptSchedules.map(_conceptScheduleToJson).toList(),
       if (conceptMeetings.isNotEmpty)
         'concept_meetings': conceptMeetings.map(_conceptMeetingToJson).toList(),
+      if (evidenceEvents.isNotEmpty)
+        'evidence_events': evidenceEvents.map(_evidenceEventToJson).toList(),
       if (documents.isNotEmpty)
         'drift_documents': documents.map(_documentToJson).toList(),
       if (topics.isNotEmpty) 'drift_topics': topics.map(_topicToJson).toList(),
@@ -196,6 +210,25 @@ class GraphChangeset {
     'met_at': m.metAt,
     'kind': _meetingKindConverter.toSql(m.kind),
     'hlc': m.hlc,
+  };
+
+  static Map<String, Object?> _evidenceEventToJson(EvidenceEventRow e) => {
+    'id': e.id,
+    'walk_id': e.walkId,
+    'position': e.position,
+    'opening_kind': e.openingKind,
+    'opening_text': e.openingText,
+    'rubric': e.rubric,
+    'concept_id': e.conceptId,
+    'reply_text': e.replyText,
+    'outcome_kind': e.outcomeKind,
+    'outcome_detail': e.outcomeDetail,
+    'grader_version': e.graderVersion,
+    'counts_as': e.countsAs,
+    'visible_text_digest': e.visibleTextDigest,
+    'concept_met_since_last_review': e.conceptMetSinceLastReview ? 1 : 0,
+    'occurred_at': e.occurredAt,
+    'hlc': e.hlc,
   };
 
   static Map<String, Object?> _documentToJson(DriftDocument d) => {
@@ -312,6 +345,50 @@ class GraphChangeset {
       kind: kind,
       hlc: m['hlc'] as String,
     );
+  }
+
+  /// A peer's evidence row, or null when it is not one, or holds a kind,
+  /// rubric, outcome or grader version this version cannot read.
+  static EvidenceEventRow? _evidenceEventFromJson(Map<String, dynamic> m) {
+    if (m case {
+      'id': final String id,
+      'walk_id': final String walkId,
+      'position': final int position,
+      'opening_kind': final String openingKind,
+      'opening_text': final String openingText,
+      'rubric': final String rubric,
+      'concept_id': final String conceptId,
+      'reply_text': final String replyText,
+      'outcome_kind': final String outcomeKind,
+      'outcome_detail': final String? outcomeDetail,
+      'grader_version': final String graderVersion,
+      'counts_as': final String? countsAs,
+      'visible_text_digest': final String visibleTextDigest,
+      'concept_met_since_last_review': final Object? metSince,
+      'occurred_at': final String occurredAt,
+      'hlc': final String hlc,
+    }) {
+      final row = EvidenceEventRow(
+        id: id,
+        walkId: walkId,
+        position: position,
+        openingKind: openingKind,
+        openingText: openingText,
+        rubric: rubric,
+        conceptId: conceptId,
+        replyText: replyText,
+        outcomeKind: outcomeKind,
+        outcomeDetail: outcomeDetail,
+        graderVersion: graderVersion,
+        countsAs: countsAs,
+        visibleTextDigest: visibleTextDigest,
+        conceptMetSinceLastReview: _parseBool(metSince),
+        occurredAt: occurredAt,
+        hlc: hlc,
+      );
+      return row.toDomain() == null ? null : row;
+    }
+    return null;
   }
 
   static DriftDocument _documentFromJson(Map<String, dynamic> m) {
