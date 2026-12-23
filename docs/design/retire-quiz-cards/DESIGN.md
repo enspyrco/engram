@@ -75,7 +75,7 @@ Decided by Nick, 2026-12-23. Until now a concept was locked until every prerequi
 - `GraphAnalyzer` takes the learner's met-concepts set as an input. It no longer reads FSRS state for unlocking.
 - **Existing graphs start with an empty set.** On day one only the roots are open. The first stories teach the roots, and the graph opens from there. Each story widens it by the prerequisites it taught, not by FSRS steps.
 
-## Open questions for Nick
+## Decided (Nick, 2026-12-23)
 
 1. **Challenges: decided, retire for now** (Nick, 2026-12-23). Nudges and relays carry on, now about concepts instead of cards.
 2. **Locking: decided, unlock by meeting** (Nick, 2026-12-23). See "Unlocking" below.
