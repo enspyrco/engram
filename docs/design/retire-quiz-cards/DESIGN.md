@@ -23,7 +23,7 @@ QuizItem reaches 39 files in `lib/`.
 | Reads cards today | Instead |
 |---|---|
 | `masteryStateOf`, `freshnessOf` (`lib/src/engine/mastery_state.dart`): average retrievability over a concept's cards | The concept's own retrievability. **A new concept is `due`**, not `mastered`: the old "no cards means an informational node, so mastered" rule would paint every fresh concept green. |
-| `GraphAnalyzer.isConceptGraduated` and unlocking | `ConceptSchedule.fsrsState >= 2`. A new concept hasn't graduated. Locking is an acquisition rule (session task 60); see open question 2. |
+| `GraphAnalyzer.isConceptGraduated` and unlocking | **Unlocking by meeting**: a concept is open once each prerequisite has been met in one of the learner's walks. See "Unlocking" below. Graduation (`fsrsState >= 2`) stops gating anything. |
 | `scheduleDueItems` (`lib/src/engine/scheduler.dart`) | Due concepts. The caller is phase A's story, not a quiz screen. |
 | `GapAnalyzer` "has quiz items" | Has a schedule, or has passages. The gap types themselves don't change. |
 | Dashboard stats, filtered graph, mastered counts | Counts of concepts by mastery state. |
@@ -56,12 +56,27 @@ So this ships **together with phase A** (session task 42), as one release with t
 
 The PRs merge back to back. Neither goes to Nick's or Mary's devices without the other.
 
+## Unlocking: a concept opens once its prerequisites have been met
+
+Decided by Nick, 2026-12-23. Until now a concept was locked until every prerequisite had *graduated*, meaning it had left FSRS's learning phase. With every schedule starting fresh, that would lock everything above the graph's roots and make existing graphs climb back one level at a time. It also mixed two things: a game mechanic (the graph lighting up, which mastery colours already do) and a learning-order rule, which belongs to the learner (session task 60).
+
+**The rule now: a concept is open once each of its prerequisites has been *met* in one of the learner's walks.**
+
+- **What counts as meeting a concept.** A Primer story taught it, the learner answered an opening about it, or the learner read or marked a passage on it in xflow (once phase B exists).
+- **Graduation isn't required.** One story that teaches A opens B the same day.
+- **It is per learner.** A learner who met calculus in their own reading is never locked out of what builds on it.
+- **Pretesting survives.** Ask-before-tell concerns a concept's *own* teaching, not its prerequisites'. So a story can still ask about A before teaching A. It never asks about B while A is wholly unmet.
+- **Grey on the graph now means "not met yet".** That is the honest meaning in a reading app.
+
+**What it needs: a record of which concepts each walk touched.**
+
+- For stories, this is a **concept-met** event. It is written from the narration's concept markers and from the opening's concept, and stored with the evidence events.
+- For books, xflow's marks supply it later.
+- `GraphAnalyzer` takes the learner's met-concepts set as an input. It no longer reads FSRS state for unlocking.
+- **Existing graphs start with an empty set.** On day one only the roots are open. The first stories teach the roots, and the graph opens from there. Each story widens it by the prerequisites it taught, not by FSRS steps.
+
 ## Open questions for Nick
 
 1. **Challenges: decided, retire for now** (Nick, 2026-12-23). Nudges and relays carry on, now about concepts instead of cards.
-2. **Locking.** With every schedule starting fresh, every concept below the graph's roots is locked until its prerequisites graduate. A walk can't open a conversation about a locked concept. Choose one:
-   - keep locking, which means a long climb from the roots for existing graphs;
-   - stop locking concepts for review now, ahead of session task 60, where unlocking becomes a per-learner acquisition rule.
-
-   I'd stop locking now. Prerequisites still order which openings come first.
+2. **Locking: decided, unlock by meeting** (Nick, 2026-12-23). See "Unlocking" below.
 3. **No API key: decided, that's acceptable** (Nick, 2026-12-23). Without a key, the learner can read and explore the graph. Reviewing needs a key.
