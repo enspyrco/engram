@@ -78,5 +78,5 @@ Decided by Nick, 2026-12-23. Until now a concept was locked until every prerequi
 ## Decided (Nick, 2026-12-23)
 
 1. **Challenges: decided, retire for now** (Nick, 2026-12-23). Nudges and relays carry on, now about concepts instead of cards.
-2. **Locking: decided, unlock by meeting** (Nick, 2026-12-23). See "Unlocking" below.
+2. **Locking: decided, unlock by meeting** (Nick, 2026-12-23). See "Unlocking" above.
 3. **No API key: decided, that's acceptable** (Nick, 2026-12-23). Without a key, the learner can read and explore the graph. Reviewing needs a key.
