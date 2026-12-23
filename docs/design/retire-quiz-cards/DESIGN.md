@@ -29,7 +29,7 @@ QuizItem reaches 39 files in `lib/`.
 | Dashboard stats, filtered graph, mastered counts | Counts of concepts by mastery state. |
 | `isMasteredForUnlock` (stability ≥ 21 days): challenges, relays, friend cards | The same test on `ConceptSchedule`. |
 | Nudges ("remind a friend about overdue") | Overdue concepts. Only the noun changes. |
-| Challenges (`quizItemSnapshot`: send a friend a card) | **No card to send.** See open question 1. |
+| Challenges (`quizItemSnapshot`: send a friend a card) | **Retired** (Nick, 2026-12-23). They may return as a walk once margin conversations exist. |
 
 ## What is deleted
 
@@ -58,10 +58,10 @@ The PRs merge back to back. Neither goes to Nick's or Mary's devices without the
 
 ## Open questions for Nick
 
-1. **Challenges.** A challenge sent a friend a card. Without cards, should it retire, or come back later as "open a conversation with a friend about a concept you've mastered"? I'd retire it now and let it return as a walk once phase B (margin conversations) exists. Nudges and relays carry on with the noun changed.
+1. **Challenges: decided, retire for now** (Nick, 2026-12-23). Nudges and relays carry on, now about concepts instead of cards.
 2. **Locking.** With every schedule starting fresh, every concept below the graph's roots is locked until its prerequisites graduate. A walk can't open a conversation about a locked concept. Choose one:
    - keep locking, which means a long climb from the roots for existing graphs;
    - stop locking concepts for review now, ahead of session task 60, where unlocking becomes a per-learner acquisition rule.
 
    I'd stop locking now. Prerequisites still order which openings come first.
-3. **No API key.** With cards gone, every review needs a model call. Without a key, the learner can read and explore the graph but can't review anything. Is that the intended product, or should there be a no-key way in? For example, credits, or a "what does this remind you of?" answer written now and graded later.
+3. **No API key: decided, that's acceptable** (Nick, 2026-12-23). Without a key, the learner can read and explore the graph. Reviewing needs a key.
