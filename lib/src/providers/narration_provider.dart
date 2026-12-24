@@ -97,9 +97,9 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   /// Whether the opening has been asked in this walk; it is asked once.
   bool _openingAsked = false;
 
-  /// Whether the opening's concept had been met since its last review when
-  /// the opening was asked.
-  bool _metSinceLastReviewAtAsk = false;
+  /// When the opening's concept was last met since its last review, as of
+  /// the moment the opening was asked; null if it hadn't been.
+  DateTime? _lastMetSinceLastReviewAtAsk;
 
   @override
   NarrationSession build() => const NarrationSession();
@@ -259,7 +259,7 @@ class NarrationNotifier extends Notifier<NarrationSession> {
             walkId: _walkId,
             opening: opening,
             visibleText: opening.visibleText(state.scriptText),
-            conceptMetSinceLastReview: _metSinceLastReviewAtAsk,
+            lastMetSinceLastReview: _lastMetSinceLastReviewAtAsk,
             reply: reply,
             repliedAt: repliedAt,
           )
@@ -275,13 +275,13 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   /// Skips the opening the story is paused at, and plays on.
   void skipOpening() => replyToOpening('');
 
-  /// Pauses at the opening and notes whether its concept had been met
-  /// since its last review, before anything in this walk records it.
+  /// Pauses at the opening and notes when its concept was last met since
+  /// its last review, before anything in this walk records it.
   void _askOpening(StoryOpening opening) {
     _openingAsked = true;
-    _metSinceLastReviewAtAsk = ref
+    _lastMetSinceLastReviewAtAsk = ref
         .read(openingReviewerProvider)
-        .conceptMetSinceLastReviewNow(opening.conceptId);
+        .lastMetSinceLastReviewNow(opening.conceptId);
     _player?.pause();
     state = state.copyWith(phase: NarrationPhase.awaitingReply);
   }
@@ -311,7 +311,7 @@ class NarrationNotifier extends Notifier<NarrationSession> {
     _player = ref.read(createAudioPlayerProvider)();
     _scriptMeetingsRecorded = false;
     _openingAsked = false;
-    _metSinceLastReviewAtAsk = false;
+    _lastMetSinceLastReviewAtAsk = null;
 
     // Load from in-memory bytes via StreamAudioSource.
     await _player!.setAudioSource(_BytesAudioSource(audioBytes));

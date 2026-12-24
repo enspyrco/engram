@@ -39,16 +39,18 @@ The learner can also open a conversation. A message the learner starts is **aski
 What a reply can count as a review of follows from what the learner could see when they wrote it:
 
 1. **It reviews what the opening hides.** An *explain* opening hides the link, so the reply is evidence about that link and its concept. A *connect* opening hides nothing that was stored, so the reply is evidence of noticing, never a review.
-2. **It reviews a concept only if the walk hasn't shown that concept since its last review.** A story that explains *delay* and then asks about *delay* is testing the last minute, not the last three weeks.
+2. **A meeting restarts the forgetting clock.** FSRS sets how much a review strengthens a memory from how long the learner has gone without seeing the concept. When a walk showed the concept after its last review, that interval runs from the meeting, not from the review. A reply about *delay* minutes after a story explained it tests the last few minutes, and FSRS, measuring a few minutes, barely moves stability. A reply three weeks after a story mentioned it is a real three-week review. The meeting is read when the opening is asked, before the opening's own meeting is recorded.
+
+   A meeting is not a retrieval: hearing a story is closer to rereading, which strengthens memory less than recalling does. Treating it as a full restart of the clock therefore understates the interval a little, and so understates the gain from a correct reply. Weighting meetings by how much they expose is left for later.
 3. **Only the first reply counts.** It is the learner's first message after the opening, before the tutor says anything more. Later turns carry the tutor's help, so they are logged, not graded.
 
-Rule 2 changes how Primer stories are written: **the story asks before it tells.** A beat opens an *apply* exchange about a due concept before the story explains that concept today. The story then teaches the concept whatever the reply was. This is the pretesting effect: trying to retrieve something before studying it improves learning even when the attempt fails (Richland, Kornell and Kao, 2009, *Journal of Experimental Psychology: Applied*). The ordering makes the exchange an honest review and also a better lesson.
+Rule 2 shapes how Primer stories are written: **the story asks before it tells.** A beat opens an *apply* exchange about a due concept before the story explains that concept today. The story then teaches the concept whatever the reply was. This is the pretesting effect: trying to retrieve something before studying it improves learning even when the attempt fails (Richland, Kornell and Kao, 2009, *Journal of Experimental Psychology: Applied*). The ordering makes the exchange an honest review and also a better lesson.
 
 What each kind can count as, today:
 
 | Kind | Concept review (FSRS) | Relation evidence (logged) | New mark |
 |---|---|---|---|
-| apply, before the concept is told | yes | no | no |
+| apply | yes, measured from the last meeting if one came after the last review | no | no |
 | explain | yes, as cued recall (a card was cued recall too) | yes | if the reply names a different, sound relation |
 | connect | no | yes | yes: the reply names the relation |
 | notice | yes, the strongest kind | yes | yes, if they say where it shows up |
