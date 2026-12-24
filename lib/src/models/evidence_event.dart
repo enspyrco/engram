@@ -92,7 +92,8 @@ final class EvidenceEvent {
   final VisibleTextDigest visibleTextDigest;
 
   /// Whether a walk had shown the concept since its last review when the
-  /// opening was asked.
+  /// opening was asked. Such a reply still counts; FSRS measures its
+  /// interval from that meeting.
   final bool conceptMetSinceLastReview;
 
   final DateTime occurredAt;

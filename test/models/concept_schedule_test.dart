@@ -95,6 +95,48 @@ void main() {
       expect(lapsed.lapses, 1);
       expect(lapsed.stability, lessThan(reviewing.stability));
     });
+
+    group('measured from a meeting', () {
+      final reviewing = testSchedule(
+        stability: 10,
+        fsrsState: FsrsState.review,
+        lastReview: now,
+      );
+      final at = now.add(const Duration(days: 20));
+      ConceptSchedule reviewed({DateTime? lastMet}) =>
+          reviewing.withReview(FsrsRating.good, now: at, lastMet: lastMet);
+
+      test('a meeting after the last review starts the interval', () {
+        final metAt = now.add(const Duration(days: 19));
+        final result = reviewFsrs(
+          rating: FsrsRating.good,
+          difficulty: reviewing.difficulty,
+          stability: reviewing.stability,
+          fsrsState: reviewing.fsrsState,
+          lapses: reviewing.lapses,
+          lastReview: metAt,
+          now: at,
+        );
+        final next = reviewed(lastMet: metAt);
+        expect(next.stability, result.stability);
+        expect(next.nextReview, result.nextReview);
+        expect(next.lastReview, at);
+      });
+
+      test('a recent meeting gives less stability than none', () {
+        expect(
+          reviewed(lastMet: now.add(const Duration(days: 19))).stability,
+          lessThan(reviewed().stability),
+        );
+      });
+
+      test('a meeting before the last review is ignored', () {
+        expect(
+          reviewed(lastMet: now.subtract(const Duration(days: 3))),
+          reviewed(),
+        );
+      });
+    });
   });
 
   group('isMasteredForUnlock and isDueAt', () {

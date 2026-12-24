@@ -175,9 +175,14 @@ final class ConceptSchedule {
   );
 
   /// This schedule after one more FSRS step, rated [rating] at [now].
+  ///
+  /// [lastMet] is when a walk last showed the concept, if that was after
+  /// [lastReview]. FSRS then measures the interval from that meeting, so a
+  /// reply soon after one barely moves stability.
   ConceptSchedule withReview(
     FsrsRating rating, {
     required DateTime now,
+    DateTime? lastMet,
     double desiredRetention = 0.9,
   }) => ConceptSchedule._fromResult(
     conceptId,
@@ -187,7 +192,8 @@ final class ConceptSchedule {
       stability: stability,
       fsrsState: fsrsState,
       lapses: lapses,
-      lastReview: lastReview,
+      lastReview:
+          lastMet != null && lastMet.isAfter(lastReview) ? lastMet : lastReview,
       now: now,
       desiredRetention: desiredRetention,
     ),

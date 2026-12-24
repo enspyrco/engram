@@ -32,12 +32,12 @@ class OpeningReviewer {
 
   final Ref _ref;
 
-  /// Whether [conceptId] has been met in any walk since its last review,
-  /// as the learner's record stands now. Read when the opening is asked,
-  /// before the opening's own meeting is recorded.
-  bool conceptMetSinceLastReviewNow(String conceptId) {
+  /// When [conceptId] was last met in a walk since its last review, as the
+  /// learner's record stands now, or null if it hasn't been. Read when the
+  /// opening is asked, before the opening's own meeting is recorded.
+  DateTime? lastMetSinceLastReviewNow(String conceptId) {
     final graph = _ref.read(knowledgeGraphProvider).value;
-    return conceptMetSinceLastReview(
+    return lastMetSinceLastReview(
       conceptId: conceptId,
       schedule: graph?.scheduleOf(conceptId),
       meetings: graph?.conceptMeetings ?? const [],
@@ -54,7 +54,7 @@ class OpeningReviewer {
     required String walkId,
     required StoryOpening opening,
     required String visibleText,
-    required bool conceptMetSinceLastReview,
+    required DateTime? lastMetSinceLastReview,
     required String reply,
     required DateTime repliedAt,
   }) async {
@@ -69,10 +69,7 @@ class OpeningReviewer {
       final Unanswered unanswered => unanswered,
       final GradingFailed failed => failed,
     };
-    final countsAs = exchangeCountsAs(
-      opening.kind,
-      conceptMetSinceLastReview: conceptMetSinceLastReview,
-    );
+    final countsAs = exchangeCountsAs(opening.kind);
     final event = EvidenceEvent(
       id: const Uuid().v4(),
       walkId: walkId,
@@ -86,7 +83,7 @@ class OpeningReviewer {
       graderVersion: assessor.graderVersion,
       countsAs: countsAs,
       visibleTextDigest: VisibleTextDigest.of(visibleText),
-      conceptMetSinceLastReview: conceptMetSinceLastReview,
+      conceptMetSinceLastReview: lastMetSinceLastReview != null,
       occurredAt: repliedAt,
     );
 
@@ -100,14 +97,23 @@ class OpeningReviewer {
         .read(settingsRepositoryProvider)
         .getGradesDriveScheduling(opening.kind);
     if (countsAs == ExchangeCountsAs.conceptReview && drivesScheduling) {
-      await _review(opening.conceptId, outcome.scheduledRating);
+      await _review(
+        opening.conceptId,
+        outcome.scheduledRating,
+        lastMet: lastMetSinceLastReview,
+      );
     }
     return event;
   }
 
-  /// Writes one FSRS step for [conceptId], then what a review sets off:
+  /// Writes one FSRS step for [conceptId], measured from [lastMet] when the
+  /// concept was met since its last review, then what a review sets off:
   /// relay legs, repair-mission progress and the streak.
-  Future<void> _review(String conceptId, FsrsRating rating) async {
+  Future<void> _review(
+    String conceptId,
+    FsrsRating rating, {
+    required DateTime? lastMet,
+  }) async {
     final graph = _ref.read(knowledgeGraphProvider).value;
     if (graph == null) return;
     final now = _ref.read(clockProvider)();
@@ -117,6 +123,7 @@ class OpeningReviewer {
       final ConceptSchedule existing => existing.withReview(
         rating,
         now: now,
+        lastMet: lastMet,
         desiredRetention: retention,
       ),
       null => ConceptSchedule.firstReview(

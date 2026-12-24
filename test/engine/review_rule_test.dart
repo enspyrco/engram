@@ -5,35 +5,38 @@ import 'package:test/test.dart';
 import '../helpers/concept_schedule_helpers.dart';
 
 void main() {
-  group('conceptMetSinceLastReview', () {
+  group('lastMetSinceLastReview', () {
     final lastReview = DateTime.utc(2026, 12, 1);
     final schedule = testSchedule(conceptId: 'delay', lastReview: lastReview);
 
-    test('a concept with no schedule counts as not met since', () {
+    test('a concept with no schedule has none', () {
       expect(
-        conceptMetSinceLastReview(
+        lastMetSinceLastReview(
           conceptId: 'delay',
           schedule: null,
           meetings: [testMeeting('delay', metAt: DateTime.utc(2026, 12, 20))],
         ),
-        isFalse,
+        isNull,
       );
     });
 
-    test('a meeting after the last review is met since', () {
+    test('is the latest meeting after the last review', () {
       expect(
-        conceptMetSinceLastReview(
+        lastMetSinceLastReview(
           conceptId: 'delay',
           schedule: schedule,
-          meetings: [testMeeting('delay', metAt: DateTime.utc(2026, 12, 2))],
+          meetings: [
+            testMeeting('delay', id: 'm1', metAt: DateTime.utc(2026, 12, 9)),
+            testMeeting('delay', id: 'm2', metAt: DateTime.utc(2026, 12, 2)),
+          ],
         ),
-        isTrue,
+        DateTime.utc(2026, 12, 9),
       );
     });
 
-    test('meetings before or at the last review are not', () {
+    test('meetings before or at the last review do not count', () {
       expect(
-        conceptMetSinceLastReview(
+        lastMetSinceLastReview(
           conceptId: 'delay',
           schedule: schedule,
           meetings: [
@@ -41,34 +44,27 @@ void main() {
             testMeeting('delay', id: 'm2', metAt: lastReview),
           ],
         ),
-        isFalse,
+        isNull,
       );
     });
 
     test('meetings of other concepts do not count', () {
       expect(
-        conceptMetSinceLastReview(
+        lastMetSinceLastReview(
           conceptId: 'delay',
           schedule: schedule,
           meetings: [testMeeting('stock', metAt: DateTime.utc(2026, 12, 20))],
         ),
-        isFalse,
+        isNull,
       );
     });
   });
 
   group('exchangeCountsAs', () {
-    test('an apply opening on a concept not met since is a review', () {
+    test('an apply opening is a concept review', () {
       expect(
-        exchangeCountsAs(OpeningKind.apply, conceptMetSinceLastReview: false),
+        exchangeCountsAs(OpeningKind.apply),
         ExchangeCountsAs.conceptReview,
-      );
-    });
-
-    test('an apply opening on a concept met since counts as nothing', () {
-      expect(
-        exchangeCountsAs(OpeningKind.apply, conceptMetSinceLastReview: true),
-        isNull,
       );
     });
 
@@ -76,29 +72,22 @@ void main() {
       for (final kind in OpeningKind.values.where(
         (k) => k != OpeningKind.apply,
       )) {
-        for (final metSince in [true, false]) {
-          expect(
-            exchangeCountsAs(kind, conceptMetSinceLastReview: metSince),
-            isNot(ExchangeCountsAs.conceptReview),
-            reason: '${kind.name}, met since: $metSince',
-          );
-        }
+        expect(
+          exchangeCountsAs(kind),
+          isNot(ExchangeCountsAs.conceptReview),
+          reason: kind.name,
+        );
       }
     });
 
     test('the other kinds count as what they hide', () {
       expect(
-        exchangeCountsAs(OpeningKind.explain, conceptMetSinceLastReview: false),
+        exchangeCountsAs(OpeningKind.explain),
         ExchangeCountsAs.relationEvidence,
       );
-      expect(
-        exchangeCountsAs(OpeningKind.connect, conceptMetSinceLastReview: false),
-        ExchangeCountsAs.noticing,
-      );
-      expect(
-        exchangeCountsAs(OpeningKind.asking, conceptMetSinceLastReview: false),
-        ExchangeCountsAs.asking,
-      );
+      expect(exchangeCountsAs(OpeningKind.connect), ExchangeCountsAs.noticing);
+      expect(exchangeCountsAs(OpeningKind.notice), ExchangeCountsAs.noticing);
+      expect(exchangeCountsAs(OpeningKind.asking), ExchangeCountsAs.asking);
     });
   });
 }

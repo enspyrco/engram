@@ -152,13 +152,13 @@ void main() {
     ).thenAnswer((_) async => _grading(judgements));
   }
 
-  Future<void> reply(String text, {bool metSince = false}) => container
+  Future<void> reply(String text, {DateTime? lastMet}) => container
       .read(openingReviewerProvider)
       .recordReply(
         walkId: 'walk-1',
         opening: _opening,
         visibleText: _visibleText,
-        conceptMetSinceLastReview: metSince,
+        lastMetSinceLastReview: lastMet,
         reply: text,
         repliedAt: _now,
       );
@@ -313,37 +313,55 @@ void main() {
       );
     });
 
-    test('a concept met since its last review is recorded, not '
-        'reviewed', () async {
-      final existing = testSchedule(conceptId: 'delay');
+    test('a concept met since its last review is reviewed, measured from '
+        'the meeting', () async {
+      final existing = testSchedule(
+        conceptId: 'delay',
+        lastReview: DateTime.utc(2026, 12, 1),
+        nextReview: DateTime.utc(2026, 12, 4),
+      );
+      final metAt = DateTime.utc(2026, 12, 22);
       await start(schedules: [existing], driveScheduling: true);
       gradeWith(_bothMet);
 
-      await reply(_reply, metSince: true);
+      await reply(_reply, lastMet: metAt);
 
       final event = (await repo.loadEvidenceEvents()).single;
-      expect(event.countsAs, isNull);
+      expect(event.countsAs, ExchangeCountsAs.conceptReview);
       expect(event.conceptMetSinceLastReview, isTrue);
-      expect(scheduleOfDelay(), existing);
-      expect(relays.completed, isEmpty);
+      final fromMeeting = existing.withReview(
+        FsrsRating.good,
+        now: _now,
+        lastMet: metAt,
+        desiredRetention: .95,
+      );
+      expect(scheduleOfDelay(), fromMeeting);
+      expect(
+        fromMeeting.stability,
+        lessThan(
+          existing
+              .withReview(FsrsRating.good, now: _now, desiredRetention: .95)
+              .stability,
+        ),
+      );
     });
   });
 
-  test('the met-since check reads the learner\'s record now', () async {
+  test('the last-met check reads the learner\'s record now', () async {
     await start(
       schedules: [
         testSchedule(conceptId: 'delay', lastReview: DateTime.utc(2026, 12)),
       ],
     );
     final reviewer = container.read(openingReviewerProvider);
-    expect(reviewer.conceptMetSinceLastReviewNow('delay'), isFalse);
+    expect(reviewer.lastMetSinceLastReviewNow('delay'), isNull);
 
     await container.read(knowledgeGraphProvider.notifier).recordConceptMeetings(
       ['delay'],
       ConceptMeetingKind.storyTaught,
     );
 
-    expect(reviewer.conceptMetSinceLastReviewNow('delay'), isTrue);
+    expect(reviewer.lastMetSinceLastReviewNow('delay'), _now);
   });
 }
 

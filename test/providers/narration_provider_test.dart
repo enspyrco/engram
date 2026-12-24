@@ -350,7 +350,7 @@ void main() {
 
     test('the reply is recorded against what the learner could see', () async {
       final notifier = await playUntilOpening();
-      reviewer.metSince = true;
+      reviewer.lastMet = DateTime.utc(2026, 12, 22);
 
       notifier.replyToOpening('Most of it.');
 
@@ -362,7 +362,7 @@ void main() {
         'Spaced repetition spreads reviews out. \n${opening.text}',
       );
       // Read when the opening was asked, not when the reply arrived.
-      expect(call.metSince, isFalse);
+      expect(call.lastMet, isNull);
       expect(call.repliedAt, DateTime.utc(2026, 12, 23));
     });
 
@@ -424,17 +424,17 @@ class _RecordingReviewer implements OpeningReviewer {
         ({
           StoryOpening opening,
           String visibleText,
-          bool metSince,
+          DateTime? lastMet,
           String reply,
           DateTime repliedAt,
         })
       >[];
-  bool metSince = false;
+  DateTime? lastMet;
 
   @override
-  bool conceptMetSinceLastReviewNow(String conceptId) {
+  DateTime? lastMetSinceLastReviewNow(String conceptId) {
     askedAbout.add(conceptId);
-    return metSince;
+    return lastMet;
   }
 
   @override
@@ -442,14 +442,14 @@ class _RecordingReviewer implements OpeningReviewer {
     required String walkId,
     required StoryOpening opening,
     required String visibleText,
-    required bool conceptMetSinceLastReview,
+    required DateTime? lastMetSinceLastReview,
     required String reply,
     required DateTime repliedAt,
   }) {
     replies.add((
       opening: opening,
       visibleText: visibleText,
-      metSince: conceptMetSinceLastReview,
+      lastMet: lastMetSinceLastReview,
       reply: reply,
       repliedAt: repliedAt,
     ));
