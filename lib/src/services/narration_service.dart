@@ -1,6 +1,9 @@
-import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';
+import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' hide Rubric;
 import 'package:meta/meta.dart';
 
+import '../engine/concept_marker_parser.dart';
+import '../models/opening.dart';
+import '../models/rubric.dart';
 import 'anthropic_tool_call.dart';
 import 'retry.dart';
 
@@ -27,6 +30,14 @@ class RelationshipSummary {
   final String label;
 }
 
+/// A narration script, the opening it asks before it tells, if any, and
+/// how many openings Claude wrote that failed validation and were dropped.
+typedef GeneratedNarration =
+    ({String annotatedScript, StoryOpening? opening, int rejectedOpeningCount});
+
+/// The tag Claude puts in the script where the story turns to the learner.
+const openingTag = '[OPENING]';
+
 const _systemPrompt = '''
 You are an educational narrator for a knowledge graph. Given a set of concepts
 and their relationships, produce a flowing, conversational narration script that
@@ -40,25 +51,69 @@ Rules:
 - Flow logically from foundational concepts to more advanced ones.
 - When describing relationships, make the connection clear and intuitive.
 - Do NOT include any preamble, headers, or meta-commentary — just the script.
+
+When the request names a concept to open with, the story asks before it tells:
+- Write one opening: a short invitation that asks the learner to put that
+  concept to work in a concrete situation the script never describes. The
+  learner replies in writing, in their own words.
+- The opening must not explain the concept or give away what a good reply says.
+- Put the tag $openingTag in the script exactly once, at the point where the
+  story turns to the learner. It must come BEFORE any marker for that concept:
+  the script must not mention the concept before the tag.
+- After the tag, the script teaches the concept as usual, whatever the reply.
+- Write a rubric of 2 to 4 short criteria: what a good reply holds in THIS
+  situation, judged from the learner's words alone.
+- Never write an opening about any other concept.
 ''';
 
 const _toolName = 'generate_narration';
 
-const _narrationTool = Tool(
+final _narrationTool = Tool(
   name: _toolName,
   description:
-      'Generate a concept-annotated narration script for knowledge graph audio.',
-  inputSchema: InputSchema(
-    required: ['annotated_script'],
-    properties: {
+      'Generate a concept-annotated narration script for knowledge graph audio, '
+      'with at most one opening that asks before it tells.',
+  inputSchema: InputSchema.fromJson(const {
+    'type': 'object',
+    'required': ['annotated_script'],
+    'properties': {
       'annotated_script': {
         'type': 'string',
         'description':
             'The narration script with [CONCEPT:id]...[/CONCEPT] markers '
-            'around every concept mention. Plain flowing text, no headers.',
+            'around every concept mention. Plain flowing text, no headers. '
+            'Holds $openingTag once when there is an opening.',
+      },
+      'opening': {
+        'type': 'object',
+        'description':
+            'The one opening, only when the request names a concept to open '
+            'with.',
+        'additionalProperties': false,
+        'required': ['concept_id', 'text', 'rubric'],
+        'properties': {
+          'concept_id': {
+            'type': 'string',
+            'description': 'The id of the concept the request names.',
+          },
+          'text': {
+            'type': 'string',
+            'description':
+                'What the story says to the learner at $openingTag: a '
+                'situation the script never describes, where the concept is '
+                'put to work.',
+          },
+          'rubric': {
+            'type': 'array',
+            'minItems': Rubric.minCriteria,
+            'maxItems': Rubric.maxCriteria,
+            'items': {'type': 'string'},
+            'description': 'What a good reply holds in this situation.',
+          },
+        },
       },
     },
-  ),
+  }),
 );
 
 /// Default model for narration script generation.
@@ -66,10 +121,10 @@ const defaultNarrationModel = 'claude-sonnet-4-5-20250929';
 
 /// Generates concept-annotated narration scripts using Claude.
 ///
-/// Follows the same forced-tool-use pattern as [ExtractionService].
-/// Takes concept and relationship summaries, returns an annotated script
-/// string with `[CONCEPT:id]...[/CONCEPT]` markers ready for
-/// [parseConceptMarkers].
+/// Follows the same forced-tool-use pattern as [ExtractionService]. Given
+/// the concepts it narrates and which are due, the same call can write one
+/// opening about the most overdue of them, placed before the script
+/// explains it.
 class NarrationService {
   NarrationService({
     required String apiKey,
@@ -83,11 +138,13 @@ class NarrationService {
 
   /// Generate a narration script that mentions all [concepts] with markers.
   ///
-  /// Returns the raw annotated script string (e.g.,
-  /// `"[CONCEPT:spaced-rep]Spaced repetition[/CONCEPT] is a technique..."`).
-  Future<String> generateNarrationScript({
+  /// [dueConcepts] are the narrated concepts due for review, most overdue
+  /// first; when there are any, the script may open with the first of
+  /// them.
+  Future<GeneratedNarration> generateNarrationScript({
     required List<ConceptSummary> concepts,
     required List<RelationshipSummary> relationships,
+    List<ConceptSummary> dueConcepts = const [],
   }) async {
     final conceptList = concepts
         .map((c) => '- ${c.name} (id: ${c.id})')
@@ -99,6 +156,15 @@ class NarrationService {
             : relationships
                 .map((r) => '- ${r.fromName} --${r.label}--> ${r.toName}')
                 .join('\n');
+
+    final openingConcept = dueConcepts.firstOrNull;
+    final openingRequest = switch (openingConcept) {
+      final ConceptSummary c =>
+        '\n\nDue for review, most overdue first:\n'
+            '${dueConcepts.map((d) => '- ${d.name} (id: ${d.id})').join('\n')}'
+            '\n\nOpen with ${c.name} (id: ${c.id}): ask before you tell.',
+      null => '\n\nNo concept is due: write no opening and no $openingTag.',
+    };
 
     final response = await retryWithBackoff(
       () => _client.messages.create(
@@ -112,7 +178,8 @@ class NarrationService {
             InputMessage.user(
               'Generate a narration script for these concepts:\n\n'
               'Concepts:\n$conceptList\n\n'
-              'Relationships:\n$relationshipList',
+              'Relationships:\n$relationshipList'
+              '$openingRequest',
             ),
           ],
         ),
@@ -125,9 +192,56 @@ class NarrationService {
         'Claude did not return a tool use block for $_toolName',
       );
     }
-
-    return toolInput['annotated_script'] as String;
+    final script = toolInput['annotated_script'];
+    if (script is! String) {
+      throw NarrationException('$_toolName returned no annotated_script');
+    }
+    return readOpening(
+      script,
+      toolInput['opening'],
+      openingConceptId: openingConcept?.id,
+    );
   }
+}
+
+/// Reads the opening Claude wrote, if any, out of [annotatedScript] and
+/// [rawOpening], keeping the script whatever happens to the opening.
+///
+/// The returned script never holds [openingTag]. The opening is kept only
+/// when [openingConceptId] names a concept to open with, the script holds
+/// the tag exactly once, and [StoryOpening.parse] accepts it there. Any
+/// other attempt at an opening is dropped and counted as rejected.
+GeneratedNarration readOpening(
+  String annotatedScript,
+  Object? rawOpening, {
+  required String? openingConceptId,
+}) {
+  final script = annotatedScript.replaceAll(openingTag, '');
+  final tagAt = annotatedScript.indexOf(openingTag);
+  final attempted = rawOpening != null || tagAt >= 0;
+  if (!attempted) {
+    return (annotatedScript: script, opening: null, rejectedOpeningCount: 0);
+  }
+
+  final onlyOneTag =
+      tagAt >= 0 && annotatedScript.indexOf(openingTag, tagAt + 1) < 0;
+  final opening = switch ((openingConceptId, onlyOneTag)) {
+    (final String conceptId, true) => StoryOpening.parse(
+      rawOpening,
+      conceptId: conceptId,
+      position:
+          parseConceptMarkers(
+            annotatedScript.substring(0, tagAt),
+          ).strippedText.length,
+      script: parseConceptMarkers(script),
+    ),
+    _ => null,
+  };
+  return (
+    annotatedScript: script,
+    opening: opening,
+    rejectedOpeningCount: opening == null ? 1 : 0,
+  );
 }
 
 class NarrationException implements Exception {

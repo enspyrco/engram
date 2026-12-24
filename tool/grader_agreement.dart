@@ -2,11 +2,14 @@
 //
 //   ANTHROPIC_API_KEY=... dart run tool/grader_agreement.dart gold.jsonl
 //
-// Each line of the gold set is one answer a person has graded against its
-// rubric, one verdict per criterion, plus any wrong claims it makes:
-//   {"question": "...", "reference_answer": "...", "rubric": ["...", "..."],
+// Each line of the gold set is one reply to an opening that a person has
+// graded against the opening's rubric, one verdict per criterion, plus any
+// wrong claims it makes:
+//   {"opening": "...", "rubric": ["...", "..."],
 //    "learner_answer": "...", "human_verdicts": ["met", "partial"],
 //    "human_misconceptions": ["..."]}
+//
+// The grader sees no model answer, so the gold set holds none.
 //
 // The person's verdicts are rated by the same policy as the grader's, so the
 // two ratings are compared like for like. Split the gold set before the
@@ -27,8 +30,7 @@ import 'package:engram/src/services/blind_assessor.dart';
 typedef _GoldAnswer =
     ({
       int line,
-      String question,
-      String referenceAnswer,
+      String opening,
       Rubric rubric,
       AnswerText learnerAnswer,
       List<CriterionVerdict> humanVerdicts,
@@ -61,14 +63,12 @@ _GoldAnswer? _parseLine(int line, String text) {
     return null;
   }
   if (decoded is! Map<String, dynamic>) return null;
-  final question = decoded['question'];
-  final reference = decoded['reference_answer'];
+  final opening = decoded['opening'];
   final learner = decoded['learner_answer'];
   final rubric = Rubric.parse(decoded['rubric']);
   final rawVerdicts = decoded['human_verdicts'];
   final rawMisconceptions = decoded['human_misconceptions'];
-  if (question is! String ||
-      reference is! String ||
+  if (opening is! String ||
       learner is! String ||
       rubric == null ||
       rawVerdicts is! List ||
@@ -85,8 +85,7 @@ _GoldAnswer? _parseLine(int line, String text) {
   }
   return (
     line: line,
-    question: question,
-    referenceAnswer: reference,
+    opening: opening,
     rubric: rubric,
     learnerAnswer: AnswerText.of(learner),
     humanVerdicts: verdicts,
@@ -134,8 +133,7 @@ Future<void> main(List<String> args) async {
   final failures = <String>[];
   for (final answer in gold) {
     final outcome = await assessor.assess(
-      question: answer.question,
-      referenceAnswer: answer.referenceAnswer,
+      opening: answer.opening,
       rubric: answer.rubric,
       production: answer.learnerAnswer,
     );

@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/opening.dart';
 import 'config.dart';
 
 class SettingsRepository {
@@ -103,6 +104,20 @@ class SettingsRepository {
 
   Future<void> setLongestStreak(int value) =>
       _prefs.setInt(_keyLongestStreak, value);
+
+  // --- Reviews ---
+
+  static String _gradesDriveSchedulingKey(OpeningKind kind) =>
+      'grades_drive_scheduling_${kind.name}';
+
+  /// Whether grades of replies to openings of [kind] are applied to
+  /// concept schedules. Off by default: the evidence is recorded either way,
+  /// and a kind turns on only once its grader agrees with people.
+  bool getGradesDriveScheduling(OpeningKind kind) =>
+      _prefs.getBool(_gradesDriveSchedulingKey(kind)) ?? false;
+
+  Future<void> setGradesDriveScheduling(OpeningKind kind, bool value) =>
+      _prefs.setBool(_gradesDriveSchedulingKey(kind), value);
 
   // --- Social settings ---
 

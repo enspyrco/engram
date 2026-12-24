@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/blind_assessor.dart';
 import '../services/elevenlabs_client.dart';
 import '../services/extraction_service.dart';
 import '../services/narration_service.dart';
@@ -36,4 +37,9 @@ final elevenLabsClientProvider = Provider<ElevenLabsClient>((ref) {
 final narrationServiceProvider = Provider<NarrationService>((ref) {
   final config = ref.watch(settingsProvider);
   return NarrationService(apiKey: config.anthropicApiKey);
+});
+
+final blindAssessorProvider = Provider<BlindAssessor>((ref) {
+  final config = ref.watch(settingsProvider);
+  return BlindAssessor(apiKey: config.anthropicApiKey);
 });

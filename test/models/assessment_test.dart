@@ -191,4 +191,131 @@ void main() {
     expect(CriterionVerdict.parse(1), isNull);
     expect(CriterionVerdict.parse(null), isNull);
   });
+
+  group('outcomes round-trip through JSON', () {
+    final answer = AnswerText.of('Precision and recall. Normalize  scale.');
+    final version = (
+      prompt: PromptDigest.of([7]),
+      model: GraderModel.opus55,
+      policy: RatingPolicy.nothingMissed,
+    );
+    final receipt = AssessmentReceipt(
+      judgements:
+          [
+            CriterionJudgement.met(
+              'names both terms',
+              Span.of(answer, 0, ['Precision', 'and', 'recall.'])!,
+            ),
+            CriterionJudgement.partial(
+              'explains why',
+              Span.of(answer, 3, ['Normalize', 'scale.'])!,
+            ),
+            const CriterionJudgement.missed('gives an example'),
+          ].lock,
+      misconceptions:
+          [
+            Misconception(
+              'scale is not the reason',
+              Span.of(answer, 4, ['scale.'])!,
+            ),
+          ].lock,
+      feedback: 'Close.',
+      graderVersion: version,
+      parroted: {1}.lock,
+    );
+
+    // Through text, as storage and the wire carry it.
+    Object? viaText(Object? json) => jsonDecode(jsonEncode(json));
+
+    test('a receipt keeps every judgement, citation and overturn', () {
+      final read =
+          AssessmentReceipt.fromJson(viaText(receipt.toJson()), answer)!;
+      expect(read.judgements.map((j) => j.verdict), [met, partial, missed]);
+      expect(
+        read.judgements.map((j) => j.evidence),
+        receipt.judgements.map((j) => j.evidence),
+      );
+      expect(read.misconceptions.single.evidence.text, 'scale.');
+      expect(read.feedback, 'Close.');
+      expect(read.graderVersion, version);
+      expect(read.parroted, {1});
+      expect(read.rating, receipt.rating);
+    });
+
+    test('a receipt read against a different reply does not resolve', () {
+      expect(
+        AssessmentReceipt.fromJson(
+          viaText(receipt.toJson()),
+          AnswerText.of('something else entirely'),
+        ),
+        isNull,
+      );
+    });
+
+    test('a parroted index past the judgements does not read', () {
+      final json = receipt.toJson()..['parroted'] = [3];
+      expect(AssessmentReceipt.fromJson(viaText(json), answer), isNull);
+    });
+
+    test('evidence on a missed criterion does not read', () {
+      final json = {
+        ...receipt.toJson(),
+        'judgements': [
+          {
+            'criterion': 'x',
+            'verdict': 'missed',
+            'evidence': {
+              'start': 0,
+              'tokens': ['Precision'],
+            },
+          },
+        ],
+        'parroted': <int>[],
+      };
+      expect(AssessmentReceipt.fromJson(viaText(json), answer), isNull);
+    });
+
+    test('each outcome kind reads back as itself', () {
+      final outcomes = <AssessmentOutcome>[
+        Graded(receipt),
+        const Unanswered(),
+        const GradingFailed(GradingFailure.malformed, 'two judgements'),
+      ];
+      for (final outcome in outcomes) {
+        final read = AssessmentOutcome.parse(
+          outcome.kind,
+          viaText(outcome.detailJson),
+          answer,
+        );
+        expect(read?.kind, outcome.kind);
+        expect(read?.scheduledRating, outcome.scheduledRating);
+      }
+      final failed = AssessmentOutcome.parse(
+        AssessmentOutcomeKind.gradingFailed,
+        viaText(outcomes.last.detailJson),
+        answer,
+      );
+      expect(
+        failed,
+        isA<GradingFailed>()
+            .having((f) => f.failure, 'failure', GradingFailure.malformed)
+            .having((f) => f.detail, 'detail', 'two judgements'),
+      );
+    });
+
+    test('an unanswered outcome with detail does not read', () {
+      expect(
+        AssessmentOutcome.parse(AssessmentOutcomeKind.unanswered, {}, answer),
+        isNull,
+      );
+    });
+
+    test('a grader version with an unknown policy does not read', () {
+      expect(
+        parseGraderVersion({...version.toJson(), 'policy': 'lenient'}),
+        isNull,
+      );
+      expect(parseGraderVersion(viaText(version.toJson())), version);
+    });
+  });
 }

@@ -111,6 +111,45 @@ class ConceptMeetings extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Stores [EvidenceEvent]s: each opening asked in a walk and the learner's
+/// first reply to it.
+///
+/// Enum, rubric, outcome and grader version columns hold their wire text;
+/// a row whose text this version cannot read maps to no event. Rows are
+/// only ever added, so there is no tombstone column.
+@DataClassName('EvidenceEventRow')
+@TableIndex(name: 'idx_evidence_events_concept', columns: {#conceptId})
+@TableIndex(name: 'idx_evidence_events_hlc', columns: {#hlc})
+class EvidenceEvents extends Table {
+  TextColumn get id => text()();
+  TextColumn get walkId => text()();
+  IntColumn get position => integer()();
+  TextColumn get openingKind => text()();
+  TextColumn get openingText => text()();
+
+  /// The rubric's criteria as a JSON list.
+  TextColumn get rubric => text()();
+  TextColumn get conceptId => text()();
+  TextColumn get replyText => text()();
+  TextColumn get outcomeKind => text()();
+
+  /// The receipt or failure as JSON; null for an unanswered opening.
+  TextColumn get outcomeDetail => text().nullable()();
+
+  /// The grader version as JSON.
+  TextColumn get graderVersion => text()();
+
+  /// What the exchange counts as; null when it counts as nothing.
+  TextColumn get countsAs => text().nullable()();
+  TextColumn get visibleTextDigest => text()();
+  BoolColumn get conceptMetSinceLastReview => boolean()();
+  TextColumn get occurredAt => text()();
+  TextColumn get hlc => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Stores [DocumentMetadata] for ingested Outline wiki documents.
 ///
 /// `ingestedText` can be large (up to 100K chars) but SQLite handles
@@ -198,6 +237,7 @@ class DriftSyncMetadata extends Table {
     DriftRelationships,
     ConceptSchedules,
     ConceptMeetings,
+    EvidenceEvents,
     DriftDocuments,
     DriftTopics,
     DriftTopicDocuments,
@@ -224,7 +264,7 @@ class EngramDatabase extends _$EngramDatabase {
   final RetiredCardArchiveWriter _writeRetiredCardArchive;
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -299,6 +339,12 @@ class EngramDatabase extends _$EngramDatabase {
         await m.createTable(conceptMeetings);
         await m.createIndex(idxConceptMeetingsConcept);
         await m.createIndex(idxConceptMeetingsHlc);
+      }
+      if (from < 7) {
+        // v6 → v7: evidence events, one per opening asked in a walk.
+        await m.createTable(evidenceEvents);
+        await m.createIndex(idxEvidenceEventsConcept);
+        await m.createIndex(idxEvidenceEventsHlc);
       }
     },
   );

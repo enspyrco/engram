@@ -1,6 +1,7 @@
 import '../models/concept.dart';
 import '../models/concept_meeting.dart';
 import '../models/concept_schedule.dart';
+import '../models/evidence_event.dart';
 import '../models/knowledge_graph.dart';
 import '../models/relationship.dart';
 import '../models/topic.dart';
@@ -32,6 +33,12 @@ abstract class GraphRepository {
 
   /// Adds meetings of concepts in the learner's walks.
   Future<void> addConceptMeetings(List<ConceptMeeting> meetings);
+
+  /// Adds the record of one opening and the learner's first reply.
+  Future<void> addEvidenceEvent(EvidenceEvent event);
+
+  /// Every evidence event this store can read, oldest first.
+  Future<List<EvidenceEvent>> loadEvidenceEvents();
 
   /// Writes the new entities from a concept split.
   Future<void> saveSplitData({

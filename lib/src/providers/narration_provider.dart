@@ -4,19 +4,24 @@
 // (temp file I/O for a ~1.4 MB clip) is worse for both performance and
 // cleanup. This suppression is scoped to this file only.
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:uuid/uuid.dart';
 
 import '../engine/concept_marker_parser.dart';
 import '../engine/timestamp_mapper.dart';
+import '../models/assessment.dart';
 import '../models/concept_meeting.dart';
 import '../models/narration_session.dart';
+import '../models/opening.dart';
 import '../models/timestamped_concept.dart';
 import '../services/narration_service.dart';
+import 'clock_provider.dart';
 import 'knowledge_graph_provider.dart';
+import 'opening_review_provider.dart';
 import 'service_providers.dart';
 
 /// Minimum position change (in seconds) to trigger a state update when the
@@ -50,6 +55,18 @@ Set<String> computeActiveConcepts(
   return active;
 }
 
+/// When the narration reaches character [position] of its script: the start
+/// time of that character, or [durationSeconds] when the position is the
+/// script's end.
+double openingStartSeconds(
+  int position,
+  List<double> characterStartTimes,
+  double durationSeconds,
+) =>
+    position < characterStartTimes.length
+        ? characterStartTimes[position]
+        : durationSeconds;
+
 /// Notifier that drives the narration pipeline:
 /// idle → generatingScript → synthesizingAudio → ready → playing ↔ paused → completed | error.
 ///
@@ -71,28 +88,57 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   /// Whether the current script's concepts have been recorded as met.
   bool _scriptMeetingsRecorded = false;
 
+  /// This playing of the script, as a walk evidence is recorded against.
+  String _walkId = '';
+
+  /// Playback position, in seconds, where the story pauses for its opening.
+  double? _openingAtSeconds;
+
+  /// Whether the opening has been asked in this walk; it is asked once.
+  bool _openingAsked = false;
+
+  /// Whether the opening's concept had been met since its last review when
+  /// the opening was asked.
+  bool _metSinceLastReviewAtAsk = false;
+
   @override
   NarrationSession build() => const NarrationSession();
 
   /// Run the full narration pipeline for the given concepts.
+  ///
+  /// [dueConcepts] are the narrated concepts due for review, most overdue
+  /// first; the story may open with the first of them.
   Future<void> generateNarration({
     required List<ConceptSummary> concepts,
     required List<RelationshipSummary> relationships,
+    List<ConceptSummary> dueConcepts = const [],
   }) async {
     try {
       // Phase 1: Generate script via Claude.
-      state = state.copyWith(phase: NarrationPhase.generatingScript);
+      _disposePlayer();
+      state = const NarrationSession(phase: NarrationPhase.generatingScript);
 
       final narrationService = ref.read(narrationServiceProvider);
-      final annotatedScript = await narrationService.generateNarrationScript(
+      final generated = await narrationService.generateNarrationScript(
         concepts: concepts,
         relationships: relationships,
+        dueConcepts: dueConcepts,
       );
+      if (generated.rejectedOpeningCount > 0) {
+        debugPrint(
+          '[Narration] ${generated.rejectedOpeningCount} opening rejected; '
+          'the story plays without it',
+        );
+      }
 
       // Parse markers from the annotated script.
-      final parseResult = parseConceptMarkers(annotatedScript);
+      final parseResult = parseConceptMarkers(generated.annotatedScript);
+      final opening = generated.opening;
 
-      state = state.copyWith(scriptText: parseResult.strippedText);
+      state = state.copyWith(
+        scriptText: parseResult.strippedText,
+        opening: opening,
+      );
 
       // Phase 2: Synthesize audio via ElevenLabs.
       state = state.copyWith(phase: NarrationPhase.synthesizingAudio);
@@ -117,6 +163,16 @@ class NarrationNotifier extends Notifier<NarrationSession> {
 
       // Prepare audio player.
       await _preparePlayer(ttsResponse.audioBytes);
+      _timestampedConceptsList = timestamped;
+      _walkId = const Uuid().v4();
+      _openingAtSeconds = switch (opening) {
+        final StoryOpening o => openingStartSeconds(
+          o.position,
+          ttsResponse.characterStartTimes,
+          duration,
+        ),
+        null => null,
+      };
 
       state = state.copyWith(
         phase: NarrationPhase.ready,
@@ -135,18 +191,25 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   /// Start or resume audio playback.
   ///
   /// The first play of a script records each concept in it as met by a
-  /// story, which opens the concepts that build on them.
+  /// story, which opens the concepts that build on them. The opening's
+  /// concept is left out: it is recorded once the learner has replied, so
+  /// the walk never counts as having shown it before it was asked.
   void play() {
-    if (_player == null) return;
+    if (_player == null || state.phase == NarrationPhase.awaitingReply) {
+      return;
+    }
     _player!.play();
     state = state.copyWith(phase: NarrationPhase.playing);
     if (!_scriptMeetingsRecorded) {
       _scriptMeetingsRecorded = true;
+      final openingConceptId = state.opening?.conceptId;
       unawaited(
         ref
             .read(knowledgeGraphProvider.notifier)
             .recordConceptMeetings(
-              state.timestampedConcepts.map((c) => c.conceptId),
+              state.timestampedConcepts
+                  .map((c) => c.conceptId)
+                  .where((id) => id != openingConceptId),
               ConceptMeetingKind.storyTaught,
             ),
       );
@@ -155,9 +218,72 @@ class NarrationNotifier extends Notifier<NarrationSession> {
 
   /// Pause audio playback.
   void pause() {
-    if (_player == null) return;
+    if (_player == null || state.phase == NarrationPhase.awaitingReply) {
+      return;
+    }
     _player!.pause();
     state = state.copyWith(phase: NarrationPhase.paused);
+  }
+
+  /// Takes [reply] as the learner's first reply to the opening the story
+  /// is paused at, then plays on. A blank reply is a skip. Only the first
+  /// reply counts: once the story plays on, later calls do nothing.
+  ///
+  /// The opening's concept is recorded as met now, after the reply. The
+  /// reply is graded and recorded as evidence in the background.
+  void replyToOpening(String reply) {
+    final opening = state.opening;
+    if (state.phase != NarrationPhase.awaitingReply || opening == null) {
+      return;
+    }
+    final repliedAt = ref.read(clockProvider)();
+    final answered = !AnswerText.of(reply).isBlank;
+    unawaited(
+      ref.read(knowledgeGraphProvider.notifier).recordConceptMeetings(
+        [opening.conceptId],
+        answered
+            ? ConceptMeetingKind.openingAnswered
+            : ConceptMeetingKind.storyTaught,
+      ),
+    );
+    _recordReply(opening, reply, repliedAt);
+    _player?.play();
+    state = state.copyWith(phase: NarrationPhase.playing);
+  }
+
+  void _recordReply(StoryOpening opening, String reply, DateTime repliedAt) {
+    unawaited(
+      ref
+          .read(openingReviewerProvider)
+          .recordReply(
+            walkId: _walkId,
+            opening: opening,
+            visibleText: opening.visibleText(state.scriptText),
+            conceptMetSinceLastReview: _metSinceLastReviewAtAsk,
+            reply: reply,
+            repliedAt: repliedAt,
+          )
+          .then<void>(
+            (_) {},
+            onError: (Object e) {
+              debugPrint('[Narration] Recording the reply failed: $e');
+            },
+          ),
+    );
+  }
+
+  /// Skips the opening the story is paused at, and plays on.
+  void skipOpening() => replyToOpening('');
+
+  /// Pauses at the opening and notes whether its concept had been met
+  /// since its last review, before anything in this walk records it.
+  void _askOpening(StoryOpening opening) {
+    _openingAsked = true;
+    _metSinceLastReviewAtAsk = ref
+        .read(openingReviewerProvider)
+        .conceptMetSinceLastReviewNow(opening.conceptId);
+    _player?.pause();
+    state = state.copyWith(phase: NarrationPhase.awaitingReply);
   }
 
   /// Seek to a specific [position] in the audio.
@@ -166,7 +292,15 @@ class NarrationNotifier extends Notifier<NarrationSession> {
   }
 
   /// Reset to idle state and dispose the audio player.
+  ///
+  /// Stopping while the opening waits for a reply records it unanswered.
+  /// The story never went on to teach its concept, so no meeting is
+  /// recorded.
   void reset() {
+    final opening = state.opening;
+    if (state.phase == NarrationPhase.awaitingReply && opening != null) {
+      _recordReply(opening, '', ref.read(clockProvider)());
+    }
     _disposePlayer();
     state = const NarrationSession();
   }
@@ -176,9 +310,8 @@ class NarrationNotifier extends Notifier<NarrationSession> {
     _disposePlayer();
     _player = ref.read(createAudioPlayerProvider)();
     _scriptMeetingsRecorded = false;
-
-    // Cache the concept list so _onPositionUpdate doesn't allocate per tick.
-    _timestampedConceptsList = state.timestampedConcepts.toList();
+    _openingAsked = false;
+    _metSinceLastReviewAtAsk = false;
 
     // Load from in-memory bytes via StreamAudioSource.
     await _player!.setAudioSource(_BytesAudioSource(audioBytes));
@@ -192,6 +325,16 @@ class NarrationNotifier extends Notifier<NarrationSession> {
 
   void _onPositionUpdate(Duration position) {
     final seconds = position.inMilliseconds / 1000.0;
+
+    final opening = state.opening;
+    final openingAt = _openingAtSeconds;
+    if (opening != null &&
+        openingAt != null &&
+        !_openingAsked &&
+        state.phase == NarrationPhase.playing &&
+        seconds >= openingAt) {
+      _askOpening(opening);
+    }
 
     // Compute which concepts are active at this position.
     final active = computeActiveConcepts(_timestampedConceptsList, seconds);
@@ -227,6 +370,7 @@ class NarrationNotifier extends Notifier<NarrationSession> {
     _player?.dispose();
     _player = null;
     _timestampedConceptsList = const [];
+    _openingAtSeconds = null;
   }
 }
 

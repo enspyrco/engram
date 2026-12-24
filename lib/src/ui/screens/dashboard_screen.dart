@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../engine/scheduler.dart';
 import '../../models/concept.dart';
 import '../../models/dashboard_stats.dart';
 import '../../models/knowledge_gap.dart';
@@ -10,6 +11,7 @@ import '../../models/network_health.dart';
 import '../../models/stale_document.dart';
 import '../../models/sync_status.dart';
 import '../../providers/catastrophe_provider.dart';
+import '../../providers/clock_provider.dart';
 import '../../providers/collection_filter_provider.dart';
 import '../../providers/dashboard_stats_provider.dart';
 import '../../providers/filtered_graph_provider.dart';
@@ -885,9 +887,25 @@ class _NarrateButton extends ConsumerWidget {
             )
             .toList();
 
+    // Unlocking is graph-wide, so due concepts are read from the whole
+    // graph and kept to the ones this story narrates.
+    final fullGraph = ref.read(knowledgeGraphProvider).value ?? graph;
+    final dueConcepts = [
+      for (final c in dueConceptsMostOverdueFirst(
+        fullGraph,
+        conceptIds: conceptNames.keys,
+        now: ref.read(clockProvider)(),
+      ))
+        ConceptSummary(id: c.id, name: c.name),
+    ];
+
     ref
         .read(narrationProvider.notifier)
-        .generateNarration(concepts: concepts, relationships: relationships);
+        .generateNarration(
+          concepts: concepts,
+          relationships: relationships,
+          dueConcepts: dueConcepts,
+        );
 
     _showControls(context);
   }
@@ -895,7 +913,14 @@ class _NarrateButton extends ConsumerWidget {
   void _showControls(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      builder: (_) => const SizedBox(height: 180, child: NarrationControls()),
+      isScrollControlled: true,
+      builder:
+          (sheetContext) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
+            child: const SingleChildScrollView(child: NarrationControls()),
+          ),
     );
   }
 }

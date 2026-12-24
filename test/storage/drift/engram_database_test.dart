@@ -4,12 +4,17 @@ import 'dart:io';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:engram/src/engine/fsrs_engine.dart';
+import 'package:engram/src/models/assessment.dart';
 import 'package:engram/src/models/concept_meeting.dart';
+import 'package:engram/src/models/opening.dart';
 import 'package:engram/src/models/relationship.dart';
 import 'package:engram/src/models/source_passage.dart';
+import 'package:engram/src/storage/drift/drift_mappers.dart';
 import 'package:engram/src/storage/drift/engram_database.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:test/test.dart';
+
+import '../../helpers/evidence_event_helpers.dart';
 
 void main() {
   late EngramDatabase db;
@@ -730,6 +735,150 @@ void main() {
     });
   });
 
+  group('Schema migration v6→v7', () {
+    late Directory dir;
+    late File file;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('engram_migration_');
+      file = File('${dir.path}/engram.sqlite');
+    });
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    /// Writes a database file in the v6 shape, holding one concept meeting
+    /// and one schedule, at `user_version = 6`.
+    Future<void> writeV6Database() async {
+      final current = EngramDatabase.forTesting(NativeDatabase(file));
+      await current
+          .into(current.conceptMeetings)
+          .insert(
+            ConceptMeetingsCompanion.insert(
+              id: 'm1',
+              conceptId: 'c1',
+              metAt: '2026-12-01T00:00:00.000Z',
+              kind: ConceptMeetingKind.storyTaught,
+            ),
+          );
+      await current
+          .into(current.conceptSchedules)
+          .insert(
+            ConceptSchedulesCompanion.insert(
+              conceptId: 'c1',
+              difficulty: 5,
+              stability: 3,
+              fsrsState: FsrsState.review,
+              lapses: 0,
+              lastReview: '2026-12-01T00:00:00.000Z',
+              nextReview: '2026-12-04T00:00:00.000Z',
+              reviewCount: 1,
+            ),
+          );
+      await toV6Tables(current);
+      await current.customStatement('PRAGMA user_version = 6');
+      await current.close();
+    }
+
+    test('upgrading adds an empty evidence table and keeps the rest', () async {
+      await writeV6Database();
+
+      final upgraded = EngramDatabase.forTesting(NativeDatabase(file));
+      addTearDown(upgraded.close);
+
+      expect(await upgraded.select(upgraded.evidenceEvents).get(), isEmpty);
+      expect(
+        (await upgraded.select(upgraded.conceptMeetings).getSingle()).id,
+        'm1',
+      );
+      expect(
+        (await upgraded.select(upgraded.conceptSchedules).getSingle())
+            .conceptId,
+        'c1',
+      );
+
+      final indexes =
+          await upgraded
+              .customSelect(
+                "SELECT name FROM sqlite_master WHERE type = 'index' "
+                "AND tbl_name = 'evidence_events' AND name LIKE 'idx_%'",
+              )
+              .get();
+      expect(indexes.map((r) => r.read<String>('name')), {
+        'idx_evidence_events_concept',
+        'idx_evidence_events_hlc',
+      });
+
+      final event = testEvidenceEvent();
+      await upgraded
+          .into(upgraded.evidenceEvents)
+          .insert(event.toCompanion(hlc: 'h1'));
+      final row = await upgraded.select(upgraded.evidenceEvents).getSingle();
+      expect(row.toDomain()?.id, event.id);
+      expect(row.hlc, 'h1');
+    });
+  });
+
+  group('EvidenceEvents', () {
+    test('every outcome kind round-trips through a row', () async {
+      final events = [
+        testEvidenceEvent(id: 'graded'),
+        testEvidenceEvent(
+          id: 'skipped',
+          reply: '',
+          outcome: const Unanswered(),
+          countsAs: null,
+          metSince: true,
+        ),
+        testEvidenceEvent(
+          id: 'failed',
+          outcome: const GradingFailed(GradingFailure.noToolCall, 'end turn'),
+        ),
+      ];
+      for (final e in events) {
+        await db.into(db.evidenceEvents).insert(e.toCompanion());
+      }
+
+      final read = {
+        for (final row in await db.select(db.evidenceEvents).get())
+          row.id: row.toDomain()!,
+      };
+      final graded = read['graded']!;
+      expect(graded.reply.text, testReplyText);
+      expect(graded.rubric, events.first.rubric);
+      expect(graded.countsAs, ExchangeCountsAs.conceptReview);
+      expect(graded.visibleTextDigest, events.first.visibleTextDigest);
+      expect(graded.graderVersion, testGraderVersion);
+      expect(graded.occurredAt, events.first.occurredAt);
+      final receipt = (graded.outcome as Graded).receipt;
+      expect(receipt.parroted, {0});
+      expect(receipt.rating, testReceipt().rating);
+
+      expect(read['skipped']!.outcome, isA<Unanswered>());
+      expect(read['skipped']!.countsAs, isNull);
+      expect(read['skipped']!.conceptMetSinceLastReview, isTrue);
+      expect(
+        read['failed']!.outcome,
+        isA<GradingFailed>().having(
+          (f) => f.failure,
+          'failure',
+          GradingFailure.noToolCall,
+        ),
+      );
+    });
+
+    test('a row this version cannot read maps to no event', () async {
+      await db
+          .into(db.evidenceEvents)
+          .insert(
+            testEvidenceEvent().toCompanion().copyWith(
+              openingKind: const Value('riddle'),
+            ),
+          );
+      final row = await db.select(db.evidenceEvents).getSingle();
+      expect(row.toDomain(), isNull);
+    });
+  });
+
   group('Cross-table operations', () {
     test('transaction rolls back on failure', () async {
       await db
@@ -775,9 +924,16 @@ void main() {
   });
 }
 
+/// Turns [db]'s current tables back into the v6 set, without the evidence
+/// table v7 adds.
+Future<void> toV6Tables(EngramDatabase db) async {
+  await db.customStatement('DROP TABLE evidence_events');
+}
+
 /// Turns [db]'s current tables back into the v5 set: the retired card table
 /// as v5 created it, without the tables v6 adds.
 Future<void> toV5Tables(EngramDatabase db) async {
+  await toV6Tables(db);
   await db.customStatement('DROP TABLE concept_schedules');
   await db.customStatement('DROP TABLE concept_meetings');
   await db.customStatement(

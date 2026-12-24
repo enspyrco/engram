@@ -1,10 +1,16 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
+import '../../models/assessment.dart';
 import '../../models/concept.dart';
 import '../../models/document_metadata.dart';
 import '../../models/concept_meeting.dart';
 import '../../models/concept_schedule.dart';
+import '../../models/evidence_event.dart';
+import '../../models/opening.dart';
 import '../../models/relationship.dart';
+import '../../models/rubric.dart';
 import '../../models/topic.dart';
 import 'engram_database.dart';
 
@@ -226,6 +232,119 @@ extension ConceptMeetingRowToDomain on ConceptMeetingRow {
 }
 
 // ---------------------------------------------------------------------------
+// EvidenceEvent ↔ EvidenceEventRow
+// ---------------------------------------------------------------------------
+
+/// Maps an [EvidenceEvent] to a Drift companion for insertion.
+extension EvidenceEventToCompanion on EvidenceEvent {
+  EvidenceEventsCompanion toCompanion({String hlc = ''}) =>
+      EvidenceEventsCompanion.insert(
+        id: id,
+        walkId: walkId,
+        position: position,
+        openingKind: openingKind.name,
+        openingText: openingText,
+        rubric: jsonEncode(rubric.toJson()),
+        conceptId: conceptId,
+        replyText: reply.text,
+        outcomeKind: outcome.kind.name,
+        outcomeDetail: Value(switch (outcome.detailJson) {
+          final Object detail => jsonEncode(detail),
+          null => null,
+        }),
+        graderVersion: jsonEncode(graderVersion.toJson()),
+        countsAs: Value(countsAs?.name),
+        visibleTextDigest: visibleTextDigest.hex,
+        conceptMetSinceLastReview: conceptMetSinceLastReview,
+        occurredAt: occurredAt.toIso8601String(),
+        hlc: Value(hlc),
+      );
+}
+
+/// The JSON value [text] holds, wrapped so a JSON null is told apart from
+/// text that is not JSON, which gives null.
+({Object? value})? _decodeJson(String text) {
+  try {
+    return (value: jsonDecode(text));
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Maps a Drift row back to an [EvidenceEvent].
+extension EvidenceEventRowToDomain on EvidenceEventRow {
+  /// The event this row holds, or null when any column holds text this
+  /// version cannot read.
+  EvidenceEvent? toDomain() {
+    final reply = AnswerText.of(replyText);
+    final openingKind = OpeningKind.parse(this.openingKind);
+    final outcomeKind = AssessmentOutcomeKind.parse(this.outcomeKind);
+    final detail = switch (outcomeDetail) {
+      final String text => _decodeJson(text),
+      null => (value: null),
+    };
+    final outcome = switch ((outcomeKind, detail)) {
+      (final AssessmentOutcomeKind kind, (:final value)) =>
+        AssessmentOutcome.parse(kind, value, reply),
+      _ => null,
+    };
+    final countsAs = switch (this.countsAs) {
+      final String name => ExchangeCountsAs.parse(name),
+      null => null,
+    };
+    final rubric = Rubric.parseJsonText(this.rubric);
+    final version = parseGraderVersion(_decodeJson(graderVersion)?.value);
+    final digest = VisibleTextDigest.parse(visibleTextDigest);
+    final at = DateTime.tryParse(occurredAt);
+    if (openingKind == null ||
+        outcome == null ||
+        (this.countsAs != null && countsAs == null) ||
+        rubric == null ||
+        version == null ||
+        digest == null ||
+        at == null) {
+      return null;
+    }
+    return EvidenceEvent(
+      id: id,
+      walkId: walkId,
+      position: position,
+      openingKind: openingKind,
+      openingText: openingText,
+      rubric: rubric,
+      conceptId: conceptId,
+      reply: reply,
+      outcome: outcome,
+      graderVersion: version,
+      countsAs: countsAs,
+      visibleTextDigest: digest,
+      conceptMetSinceLastReview: conceptMetSinceLastReview,
+      occurredAt: at,
+    );
+  }
+
+  /// Produces a companion preserving all columns including `hlc` for CRDT
+  /// merge.
+  EvidenceEventsCompanion toInsertCompanion() => EvidenceEventsCompanion.insert(
+    id: id,
+    walkId: walkId,
+    position: position,
+    openingKind: openingKind,
+    openingText: openingText,
+    rubric: rubric,
+    conceptId: conceptId,
+    replyText: replyText,
+    outcomeKind: outcomeKind,
+    outcomeDetail: Value(outcomeDetail),
+    graderVersion: graderVersion,
+    countsAs: Value(countsAs),
+    visibleTextDigest: visibleTextDigest,
+    conceptMetSinceLastReview: conceptMetSinceLastReview,
+    occurredAt: occurredAt,
+    hlc: Value(hlc),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // DocumentMetadata ↔ DriftDocument
 // ---------------------------------------------------------------------------

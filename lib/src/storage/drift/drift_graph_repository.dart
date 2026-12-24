@@ -6,6 +6,7 @@ import '../../crdt/hlc_manager.dart';
 import '../../models/concept.dart';
 import '../../models/concept_meeting.dart';
 import '../../models/concept_schedule.dart';
+import '../../models/evidence_event.dart';
 import '../../models/knowledge_graph.dart';
 import '../../models/relationship.dart';
 import '../../models/topic.dart';
@@ -160,6 +161,7 @@ class DriftGraphRepository extends GraphRepository {
       _db.driftRelationships,
       _db.conceptSchedules,
       _db.conceptMeetings,
+      _db.evidenceEvents,
       _db.driftDocuments,
       _db.driftTopics,
       _db.driftTopicDocuments,
@@ -330,6 +332,21 @@ class DriftGraphRepository extends GraphRepository {
     });
   }
 
+  @override
+  Future<void> addEvidenceEvent(EvidenceEvent event) async {
+    await _db
+        .into(_db.evidenceEvents)
+        .insert(event.toCompanion(hlc: _stampHlc()));
+  }
+
+  @override
+  Future<List<EvidenceEvent>> loadEvidenceEvents() async {
+    final rows =
+        await (_db.select(_db.evidenceEvents)
+          ..orderBy([(t) => OrderingTerm.asc(t.occurredAt)])).get();
+    return rows.map((r) => r.toDomain()).nonNulls.toList();
+  }
+
   // -------------------------------------------------------------------------
   // saveSplitData — additive only (no deletes)
   // -------------------------------------------------------------------------
@@ -417,12 +434,16 @@ class DriftGraphRepository extends GraphRepository {
       (_db.select(_db.driftTopicDocuments)
         ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get(),
     ]);
+    final evidenceEvents =
+        await (_db.select(_db.evidenceEvents)
+          ..where((t) => t.hlc.isBiggerThanValue(modifiedAfter))).get();
 
     return GraphChangeset(
       concepts: results[0] as List<DriftConcept>,
       relationships: results[1] as List<DriftRelationship>,
       conceptSchedules: results[2] as List<ConceptScheduleRow>,
       conceptMeetings: results[3] as List<ConceptMeetingRow>,
+      evidenceEvents: evidenceEvents,
       documents: results[4] as List<DriftDocument>,
       topics: results[5] as List<DriftTopic>,
       topicDocuments: results[6] as List<DriftTopicDocument>,
@@ -504,6 +525,18 @@ class DriftGraphRepository extends GraphRepository {
                 (_db.select(_db.conceptMeetings)
                   ..where((t) => t.id.isIn(keys))).get(),
         table: _db.conceptMeetings,
+        hlcManager: hlcManager,
+      );
+      written += await _batchMerge<EvidenceEventRow>(
+        incoming: changeset.evidenceEvents,
+        keyOf: (e) => e.id,
+        hlcOf: (e) => e.hlc,
+        companionOf: (e) => e.toInsertCompanion(),
+        selectByKeys:
+            (keys) =>
+                (_db.select(_db.evidenceEvents)
+                  ..where((t) => t.id.isIn(keys))).get(),
+        table: _db.evidenceEvents,
         hlcManager: hlcManager,
       );
       written += await _batchMerge<DriftDocument>(
@@ -668,6 +701,7 @@ class DriftGraphRepository extends GraphRepository {
       _maxHlc('drift_relationships'),
       _maxHlc('concept_schedules'),
       _maxHlc('concept_meetings'),
+      _maxHlc('evidence_events'),
       _maxHlc('drift_documents'),
       _maxHlc('drift_topics'),
       _maxHlc('drift_topic_documents'),
