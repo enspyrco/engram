@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # Docs-only PRs skip CI. Later patterns win, so README.md and talks/,
+    # which feed the landing-page check, still run it.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - 'README.md'
+      - 'talks/**'
 
 jobs:
   test:
