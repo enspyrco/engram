@@ -5,52 +5,32 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # Docs-only PRs skip CI. Later patterns win, so README.md and talks/,
+    # which feed the landing-page check, still run it.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - 'README.md'
+      - 'talks/**'
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # `test` is a required check, so the job always runs; a PR that changes
-      # only docs skips the Flutter steps. README.md and talks/ feed the
-      # landing page, so they always get the full run.
-      - name: Decide whether only docs changed
-        id: scope
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          docs_only=false
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            changed=$(git diff --name-only "$BASE" "$HEAD")
-            echo "$changed"
-            if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^(docs/.*|([^/]+/)*[^/]+\.md)$' \
-              && ! echo "$changed" | grep -qE '^(README\.md|talks/)'; then
-              docs_only=true
-            fi
-          fi
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "docs only: $docs_only"
       - uses: subosito/flutter-action@v2
-        if: steps.scope.outputs.docs_only != 'true'
         with:
           channel: stable
           flutter-version: 3.50.3
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: flutter pub get --enforce-lockfile
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: dart format --output=none --set-exit-if-changed .
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed .
       # The Pages landing page is generated from README.md and talks/.
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: dart run tool/landing_page.dart --check
+      - run: dart run tool/landing_page.dart --check
       # is_lint_rules reports infos, so analysis must treat infos as fatal.
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: flutter analyze --fatal-infos
+      - run: flutter analyze --fatal-infos
       # A plugin that fails to load reports "No issues found", so prove it ran.
       - name: Probe that is_lint_rules runs
-        if: steps.scope.outputs.docs_only != 'true'
         run: |
           printf "bool probe(String s) => s == 'x';\n" > lib/zz_lint_probe.dart
           dart analyze --fatal-infos lib/zz_lint_probe.dart > probe.log 2>&1 || true
@@ -60,5 +40,4 @@ jobs:
             echo "is_lint_rules did not run: the probe should have fired no_string_literal_compare" >&2
             exit 1
           fi
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: flutter test
+      - run: flutter test
