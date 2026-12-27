@@ -7,6 +7,7 @@ Status: design, not yet tempered. It builds on these decisions:
 - **Everything is a walk through a concept graph.**
 - **Concepts don't exist outside context** (Nick, 2026-12-27).
 - **Engram starts with a placement conversation** that works out what a person already knows (Nick, 2026-12-27).
+- **Correctness must be traceable to a source** (Nick, 2026-12-27): each rubric criterion cites the passages it rests on, or says it is the model's own claim.
 
 Engram has to do three things with knowledge: keep track of what a person knows, add to it, and test it. This note says what it stores to do them.
 
@@ -85,6 +86,47 @@ Placement produces two kinds of thing, and they are stored apart:
 - **Inferred:** "she probably knows replication, because she explained consistency well". It is a starting guess with a confidence attached. **It never creates an FSRS schedule**, because nothing about replication was reviewed. Later seen evidence confirms or revises it.
 
 Inferences spread along handle links (layer 2), with confidence falling at each step. Because those links carry no stored meaning, they are weaker grounds than ALEKS's prerequisite map. So every inference keeps its confidence, and nothing downstream may treat an inference as seen.
+
+## Where correctness comes from
+
+Nothing in the three layers says what is true. Passages hold what authors claimed. Handles hold no meaning. Evidence holds what a person did. The only statement of what a good reply contains is the **rubric**, which the call that writes an opening also writes. Today `Rubric` (`lib/src/models/rubric.dart`) is two to four plain strings, and nothing ties a criterion to a source. So "correct" means "what the model thought when it wrote the question". The rubric is stored with each grade, so the grade can be checked against the rubric, but nothing checks the rubric.
+
+Courts have the shape this needs. A court doesn't store what is just. It has written law, applies it to one case, and must cite the law it relied on. Each ruling is recorded with its reasons, so it can be appealed, and two rulings that contradict each other can be found. Here, passages are the written law, the setting is the case, and a rubric is the ruling.
+
+### Every criterion cites its sources
+
+Each rubric criterion carries one of two grounds:
+
+- **Cited:** one or more `SourcePassage`s it rests on. "Names the lag between baking and selling" points at the Thinking in Systems passage on stocks lagging.
+- **Own claim:** the model's own knowledge, marked as such. A new setting often has no passage behind it: no book in the library covers how long hot water takes to reach the tap. Transfer questions need these, so they are allowed, but they are never hidden.
+
+So **a reply is correct when it holds up against the cited passages, in this setting.** Anyone can check that by reading the passage and the criterion side by side: Nick, a second model, or the learner arguing with a grade. Own-claim criteria are where checking effort goes first.
+
+The rubric-writing call has to quote the passage text it cites, and engram re-anchors each quote against the document (exact, prefix and suffix, as `SourcePassage` already does). A citation that doesn't re-anchor is refused, and its criterion becomes an own claim. That stops a model from citing a passage that doesn't say what it claims.
+
+### More and less correct
+
+The grader already judges each criterion met, partial or missed (`CriterionVerdict` in `lib/src/models/assessment.dart`). This adds a fourth verdict:
+
+- **Contradicted:** the reply says something a cited passage rules out. This is worse than missing it, and it is where misconceptions show; placement depends on it most. Only cited criteria can be contradicted, because an own claim has no source to contradict.
+
+**Sources can disagree.** *Invariant* meaning one thing in Software Abstractions and another in The Fractal Geometry of Nature is two settings, not a dispute. When two books really dispute something, the rubric says whose view a criterion takes, and a reply can be correct by one source and arguable by another. Knowing that a dispute exists is knowledge too, and a later opening can ask about it.
+
+**Some settings can check by doing.** When a setting has an outcome, such as code that runs or a number that comes out right, the outcome is better grounds than any rubric. How often engram's settings have one is open; technical books will have more than Thinking in Systems.
+
+### Rulings are precedents
+
+Rubrics are already stored with their evidence. With citations, they become precedents: two rubrics for the same handle, in similar settings, that disagree can be found and flagged. That is how engram notices its own inconsistency.
+
+### What changes
+
+| Today | Here |
+|---|---|
+| `Rubric.criteria` is a list of strings | each criterion has its text and its ground: cited passages, or own claim |
+| a criterion is met, partial or missed | met, partial, missed or contradicted |
+| human grading asks "did the grader apply the rubric as a person would?" | it also asks "was the rubric right?", starting with own-claim criteria |
+
+Stored rubrics on existing evidence read back as all own claims, which is what they were.
 
 ## What the grader has to earn
 
