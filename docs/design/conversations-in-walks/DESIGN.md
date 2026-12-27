@@ -51,12 +51,12 @@ What each kind can count as, today:
 | Kind | Concept review (FSRS) | Relation evidence (logged) | New mark |
 |---|---|---|---|
 | apply | yes, measured from the last meeting if one came after the last review | no | no |
-| explain | yes, as cued recall (a card was cued recall too) | yes | if the reply names a different, sound relation |
+| explain | no: both concepts are on screen, so neither is recalled unaided | yes | if the reply names a different, sound relation |
 | connect | no | yes | yes: the reply names the relation |
-| notice | yes, the strongest kind | yes | yes, if they say where it shows up |
+| notice | no: evidence of how far the concept reaches | yes | yes, if they say where it shows up |
 | asking (learner-opened) | no | no; logged as asking | no |
 
-Relation evidence is only logged for now. Relations become a review unit when the relationship-type design (session task 60) lands.
+Only *apply* is a concept review, because an FSRS grade must mean "after this long, they recalled it unaided, when we asked". An *explain* opening shows both concepts, so its reply tests the link between them, and no single concept's schedule owns the grade. A *notice* is the learner's own timing: people only notice what they already remember, so every notice is a success, and feeding only successes into FSRS would overstate stability. In `docs/design/knowledge-representation/DESIGN.md`, explain replies are evidence of a relation the person holds, and notices are evidence of how far a concept reaches. Relation evidence is only logged for now.
 
 ## Grading
 
