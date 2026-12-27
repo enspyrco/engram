@@ -143,6 +143,10 @@ The experiment in https://github.com/enspyrco/engram/issues/207 already compares
 
 If handles-only teaches as well, the descriptions go. The concepts whose meaning shifts most between books (*memory*, *scale*, *invariant*, *boundary*) are the sharpest test of that.
 
+## Who replies doesn't matter
+
+Nothing in this mechanism assumes the learner is a person. An agent can be placed, taught and tested the same way, and because its memory can be read, every failure has a cause that can be found. `docs/research/agent-learning.md` (https://github.com/enspyrco/engram/issues/220) uses that to study how agents learn, and to check placement against known knowledge before it meets a person.
+
 ## Limits
 
 - **Talking about something isn't doing it.** Questions mostly measure explaining. *Apply* openings help, because they make the learner use the idea, not describe it.
